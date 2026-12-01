@@ -6,6 +6,7 @@ import type {
   Tag,
   TagSearchResult,
 } from "@/lib/Search";
+import { getSubscriptions } from "@/lib/subscribed";
 
 // ============================================================
 // 1. Configuration
@@ -49,7 +50,7 @@ export function parseSearchParams(
 ): SearchQuery {
   return {
     q: one(params.q).trim(),
-    sort: one(params.sort) || "upcoming",
+    sort: one(params.sort),
     location: one(params.location),
     include: list(params.include),
     exclude: list(params.exclude),
@@ -134,9 +135,13 @@ async function get<T>(
   const queryString = searchParams.toString();
   const url = `${API}${path}${queryString ? `?${queryString}` : ""}`;
 
+  console.log("[API] →", url);
+
   const response = await fetch(url, {
     next: { revalidate: 30 },
   });
+
+  console.log("[API] ←", response.status, url);
 
   if (!response.ok) {
     const body = await response.text();
@@ -218,6 +223,8 @@ async function toPosts(events: ApiEvent[]): Promise<Post[]> {
     events.flatMap((event) => event.tags)
   );
 
+  const { events: subscribedEvents } = await getSubscriptions();
+
   return events.map((event): Post => {
     const from = new Date(event.from);
     const till = new Date(event.till);
@@ -270,7 +277,7 @@ async function toPosts(events: ApiEvent[]): Promise<Post[]> {
       description: event.description,
       initiativeName: event["owner-name"],
       initiativePP: event["owner-picture"],
-      isFavorite: false,
+      isFavorite: subscribedEvents.has(event.id),
     };
   });
 }
@@ -315,11 +322,6 @@ export async function searchEvents(
     size: 24,
   });
 
-  if (query.sort === "upcoming") {
-    events.sort((a, b) =>
-      a.from.localeCompare(b.from)
-    );
-  }
 
   return toPosts(events);
 }
@@ -347,9 +349,12 @@ export async function searchInitiatives(
     )
   );
 
+  const { siteAccounts } = await getSubscriptions();
+
   return accounts.map((account, index) => ({
     ...account,
     events: events[index],
+    subscribed: siteAccounts.has(account.id),
   }));
 }
 
@@ -391,10 +396,14 @@ export async function searchTags(
     )
   );
 
+  const { tags: subscribedTags } = await getSubscriptions();
+
   const results: Tag[] = tags.map((tag, index) => ({
     ...tag,
     events: events[index],
+    subscribed: subscribedTags.has(tag.id),
   }));
+
 
   return {
     top: results.slice(0, 4),

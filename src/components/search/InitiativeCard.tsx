@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { Route } from "next";
 import type { Initiative } from "@/lib/Search";
-import { FavoriteButton, MoreButton } from "@/components/search/CardActions";
+import { FavoriteButton, MoreButton } from "@/components/shared/CardActions";
 import EventPreview from "./EventPreview";
 
 /** Sizes use cqw (container query width), so the card scales with the width the grid gives it. */
@@ -19,7 +19,7 @@ export default function InitiativeCard({ initiative }: { initiative: Initiative 
             <img src={initiative.banner} alt="" loading="lazy" className="h-full w-full object-cover" />
 
             <div className="absolute right-1 top-1 z-20 flex text-icons [filter:drop-shadow(0_1px_2px_rgba(0,0,0,0.6))]">
-                <FavoriteButton initial={false} label={name} />
+                <FavoriteButton kind="site_accounts" id={initiative.id} initial={initiative.subscribed ?? false} label={name} />
                 <MoreButton label={name} />
             </div>
         </div>
