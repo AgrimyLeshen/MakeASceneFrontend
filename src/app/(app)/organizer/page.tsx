@@ -33,8 +33,8 @@ const headerConfig = {
   },
   hamburgerContent: {
     initiatives: [
-      { id: "a", name: "Initiative Name", hasNotification: true, href: "/organizer" },
-      { id: "b", name: "Initiative Name", href: "/initiative/b" },
+      { id: "a", name: "Initiative Name", hasNotification: true},
+      { id: "b", name: "Initiative Name"},
     ],
     hasUnreadNotifications: true,
     aboutLinks: [...DEFAULT_ABOUT_LINKS],

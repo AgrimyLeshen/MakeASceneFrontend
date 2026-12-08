@@ -27,10 +27,7 @@ const headerConfig = {
     blockedTags: filters,
   },
   hamburgerContent: {
-    initiatives: [
-      { id: "a", name: "Initiative Name", hasNotification: true, href: "/organizer" },
-      { id: "b", name: "Initiative Name", href: "/initiative/b" },
-    ],
+    initiatives: [],
     hasUnreadNotifications: true,
     aboutLinks: [...DEFAULT_ABOUT_LINKS],
     sections: [...ALL_MENU_SECTIONS],

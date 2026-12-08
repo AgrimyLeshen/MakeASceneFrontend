@@ -26,6 +26,7 @@ export type Post = {
     description: string;
     initiativeName: string;
     initiativePP: string;
+    initiativeID: number;
     isFavorite: boolean;
 };
 
@@ -61,6 +62,7 @@ export const testPosts: Post[] = [
         "coffee, take a stroll, and start the day at your own pace.",
         initiativeName: "Slow Mornings Club",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
     {
@@ -95,6 +97,7 @@ export const testPosts: Post[] = [
         "and family for a relaxed celebration of community and nature.",
         initiativeName: "Green Hearts Collective",
         initiativePP: "/images/image.png",
+        initiativeID: 2,
         isFavorite: true,
     },
 
@@ -128,6 +131,7 @@ export const testPosts: Post[] = [
         "meet people who enjoy turning concepts into reality.",
         initiativeName: "Creative Minds Nuremberg",
         initiativePP: "/images/image.png",
+        initiativeID: 3,
         isFavorite: false,
     },
 
@@ -163,6 +167,7 @@ export const testPosts: Post[] = [
         "and family for a relaxed celebration of community and nature.",
         initiativeName: "Green Hearts Collective",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
 
@@ -196,6 +201,7 @@ export const testPosts: Post[] = [
         "meet people who enjoy turning concepts into reality.",
         initiativeName: "Creative Minds Nuremberg",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: false,
     },
 
@@ -230,6 +236,7 @@ export const testPosts: Post[] = [
         "coffee, take a stroll, and start the day at your own pace.",
         initiativeName: "Slow Mornings Club",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
     {
@@ -264,6 +271,7 @@ export const testPosts: Post[] = [
         "and family for a relaxed celebration of community and nature.",
         initiativeName: "Green Hearts Collective",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
 
@@ -297,6 +305,7 @@ export const testPosts: Post[] = [
         "meet people who enjoy turning concepts into reality.",
         initiativeName: "Creative Minds Nuremberg",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: false,
     },
 
@@ -331,6 +340,7 @@ export const testPosts: Post[] = [
         "coffee, take a stroll, and start the day at your own pace.",
         initiativeName: "Slow Mornings Club",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
 ];

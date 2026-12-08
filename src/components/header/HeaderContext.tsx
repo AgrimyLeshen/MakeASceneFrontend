@@ -11,18 +11,27 @@ import {
 } from "react";
 import { getHeaderConfigForPath } from "./header-config.mjs";
 import { DEFAULT_HEADER_CONFIG, type HeaderConfig } from "./header-config-data";
+import type { Initiative } from "@/components/forms/HamburgerContent";
 
 type HeaderEntry = { path: string; config: HeaderConfig };
 type HeaderContextValue = {
   entry: HeaderEntry | null;
   publish: (path: string, config: HeaderConfig) => void;
   clear: (path: string) => void;
+
+  initiatives: Initiative[];
+  isLoggedIn: boolean;
 };
 
 const HeaderContext = createContext<HeaderContextValue | null>(null);
 
-export function HeaderProvider({ children }: { children: ReactNode }) {
+export function HeaderProvider({ children, initialInitiatives = [], initialIsLoggedIn = false, }:
+  { children: ReactNode; initialInitiatives?: Initiative[]; initialIsLoggedIn?: boolean; }) {
+
   const [entry, setEntry] = useState<HeaderEntry | null>(null);
+
+  const [initiatives, setInitiatives] = useState(initialInitiatives);
+  const [isLoggedIn, setIsLoggedIn] = useState(initialIsLoggedIn);
 
   const publish = useCallback((path: string, config: HeaderConfig) => {
     setEntry({ path, config });
@@ -33,8 +42,8 @@ export function HeaderProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ entry, publish, clear }),
-    [entry, publish, clear],
+    () => ({ entry, publish, clear, initiatives, isLoggedIn }),
+    [entry, publish, clear, initiatives, isLoggedIn],
   );
 
   return (
@@ -71,4 +80,10 @@ export function HeaderConfigPublisher({
   }, [path, config, publish, clear]);
 
   return null;
+}
+
+export function useHeaderData() {
+  const { initiatives, isLoggedIn } = useHeaderContext();
+
+  return { initiatives, isLoggedIn };
 }
