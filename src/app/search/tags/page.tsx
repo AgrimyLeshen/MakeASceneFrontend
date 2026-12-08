@@ -1,34 +1,39 @@
-// app/search/events/page.tsx
 import SearchControls from "@/components/search/SearchControls";
-import EventList from "@/components/events/EventList";
-import { testPosts } from "@/testdata/EventPostData";
 import { HeaderConfigPublisher } from "@/components/header/HeaderContext";
 import { DEFAULT_HEADER_CONFIG } from "@/components/header/header-config-data";
+import PageContent from "@/components/shared/PageContent";
+import TagList from "@/components/search/TagList"; 
+import { parseSearchParams, searchTags } from "@/lib/SearchAPI";
+import { sortTags } from "@/lib/Sorting";
+import { SORT, type SearchControl } from "@/lib/searchControls";
 
-export default async function SearchEventsPage({
+const DEFAULT_SORT = SORT.relevance.value;
+
+const controls: SearchControl[] = [
+    {
+        type: "select",
+        param: "sort",
+        label: "Sort by",
+        defaultValue: DEFAULT_SORT,
+        options: [SORT.relevance, SORT.alphabetical],
+    },
+];
+
+export default async function SearchTagsPage({
     searchParams,
 }: {
-    searchParams: Promise<{ q?: string }>;
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-    const { q = "" } = await searchParams;
-    const needle = q.trim().toLowerCase();
-
-    const events = needle
-        ? testPosts.filter((p) =>
-              [p.name, p.location, p.initiativeName, ...p.tags].some((t) =>
-                  t.toLowerCase().includes(needle)
-              )
-          )
-        : testPosts;
+    const query = parseSearchParams(await searchParams);
+    const result = sortTags(await searchTags(query), query.sort || DEFAULT_SORT);
 
     return (
         <>
-            <HeaderConfigPublisher
-                path="/search/tags"
-                config={{ ...DEFAULT_HEADER_CONFIG, initialQuery: q }}
-            />
-            <SearchControls />
-            <EventList events={events} />
+            <HeaderConfigPublisher path="/search/tags" config={DEFAULT_HEADER_CONFIG} />
+            <SearchControls controls={controls} />
+            <PageContent>
+                <TagList result={result} />
+            </PageContent>
         </>
     );
 }

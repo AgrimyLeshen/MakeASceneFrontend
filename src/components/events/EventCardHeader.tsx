@@ -6,8 +6,8 @@ import type { Post } from "../../testdata/EventPostData";
 import MaskIcon from "@/components/shared/MaskIcon";
 
 import calendarIcon from "../../app/oldJsVersion/assets/addCalendar.png";
-import heartFilled from "../../app/oldJsVersion/assets/heartFilled.png";
-import heartOutline from "../../app/oldJsVersion/assets/heartOutline.png";
+import { FavoriteButton } from "../shared/CardActions";
+
 
 type EventCardHeaderProps = {
     post: Post;
@@ -40,15 +40,14 @@ export default function EventCardHeader({
             </div>
 
             <div className="flex shrink-0 gap-[2.5cqw]">
-                <button
-                    type="button"
-                    onClick={toggleFavorite}
-                    aria-label={isFav ? "Remove favorite" : "Add favorite"}
-                    className={`flex aspect-square h-[7cqw] cursor-pointer items-center justify-center border-0 bg-transparent
-                    ${isFav ? "text-notification" : "text-event-header-icons hover:text-icons-dark"}`}
-                >
-                    <MaskIcon src={(isFav ? heartFilled : heartOutline).src} />
-                </button>
+                <FavoriteButton
+                    kind="events"
+                    id={Number(post.id)}
+                    initial={post.isFavorite}
+                    label={post.name}
+                    className="h-[7cqw] w-[7cqw]"
+                    iconClassName="h-full w-full"
+                />
 
                 <button
                     type="button"
