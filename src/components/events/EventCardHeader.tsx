@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
+import Link from "next/link";
 import type { Post } from "../../testdata/EventPostData";
 import MaskIcon from "@/components/shared/MaskIcon";
 
@@ -31,9 +31,12 @@ export default function EventCardHeader({
                     className="aspect-square w-[7cqw] shrink-0 rounded-sm object-cover"
                 />
 
-                <span className="min-w-0 font-semibold leading-[1.1] text-[clamp(8px,3.6cqw,20px)]">
+                <Link
+                    href={`/organizer/${post.initiativeURL}`}
+                    className="min-w-0 font-semibold leading-[1.1] text-[clamp(8px,3.6cqw,20px)] hover:underline"
+                >
                     {post.initiativeName}
-                </span>
+                </Link>
             </div>
 
             <div className="flex shrink-0 gap-[2.5cqw]">

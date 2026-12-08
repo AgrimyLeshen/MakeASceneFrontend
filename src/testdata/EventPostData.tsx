@@ -24,6 +24,7 @@ export type Post = {
     colors: [string, string, string];
     slogan: string;
     description: string;
+    initiativeURL: string;
     initiativeName: string;
     initiativePP: string;
     isFavorite: boolean;
@@ -59,6 +60,7 @@ export const testPosts: Post[] = [
         "Enjoy a peaceful morning by the water with scenic walking " +
         "paths, fresh air, and plenty of space to unwind. Bring a " +
         "coffee, take a stroll, and start the day at your own pace.",
+        initiativeURL: "slow-mornings-club",
         initiativeName: "Slow Mornings Club",
         initiativePP: "/images/image.png",
         isFavorite: true,
@@ -93,6 +95,7 @@ export const testPosts: Post[] = [
         "Spend a summer weekend surrounded by greenery, live music, " +
         "local food vendors, and creative workshops. Bring your friends " +
         "and family for a relaxed celebration of community and nature.",
+        initiativeURL: "green-hearts",
         initiativeName: "Green Hearts Collective",
         initiativePP: "/images/image.png",
         isFavorite: true,
@@ -126,6 +129,7 @@ export const testPosts: Post[] = [
         "An informal evening for designers, artists, developers, and " +
         "curious minds. Share current projects, exchange ideas, and " +
         "meet people who enjoy turning concepts into reality.",
+        initiativeURL: "creative-minds-nbg",
         initiativeName: "Creative Minds Nuremberg",
         initiativePP: "/images/image.png",
         isFavorite: false,
@@ -161,6 +165,7 @@ export const testPosts: Post[] = [
         "Spend a summer weekend surrounded by greenery, live music, " +
         "local food vendors, and creative workshops. Bring your friends " +
         "and family for a relaxed celebration of community and nature.",
+        initiativeURL: "green-hearts",
         initiativeName: "Green Hearts Collective",
         initiativePP: "/images/image.png",
         isFavorite: true,
@@ -194,6 +199,7 @@ export const testPosts: Post[] = [
         "An informal evening for designers, artists, developers, and " +
         "curious minds. Share current projects, exchange ideas, and " +
         "meet people who enjoy turning concepts into reality.",
+        initiativeURL: "green-hearts",
         initiativeName: "Creative Minds Nuremberg",
         initiativePP: "/images/image.png",
         isFavorite: false,
@@ -228,6 +234,7 @@ export const testPosts: Post[] = [
         "Enjoy a peaceful morning by the water with scenic walking " +
         "paths, fresh air, and plenty of space to unwind. Bring a " +
         "coffee, take a stroll, and start the day at your own pace.",
+        initiativeURL: "slow-mornings-club",
         initiativeName: "Slow Mornings Club",
         initiativePP: "/images/image.png",
         isFavorite: true,
@@ -262,6 +269,7 @@ export const testPosts: Post[] = [
         "Spend a summer weekend surrounded by greenery, live music, " +
         "local food vendors, and creative workshops. Bring your friends " +
         "and family for a relaxed celebration of community and nature.",
+        initiativeURL: "green-hearts",
         initiativeName: "Green Hearts Collective",
         initiativePP: "/images/image.png",
         isFavorite: true,
@@ -295,6 +303,7 @@ export const testPosts: Post[] = [
         "An informal evening for designers, artists, developers, and " +
         "curious minds. Share current projects, exchange ideas, and " +
         "meet people who enjoy turning concepts into reality.",
+        initiativeURL: "green-hearts",
         initiativeName: "Creative Minds Nuremberg",
         initiativePP: "/images/image.png",
         isFavorite: false,
@@ -329,6 +338,7 @@ export const testPosts: Post[] = [
         "Enjoy a peaceful morning by the water with scenic walking " +
         "paths, fresh air, and plenty of space to unwind. Bring a " +
         "coffee, take a stroll, and start the day at your own pace.",
+        initiativeURL: "slow-mornings-club",
         initiativeName: "Slow Mornings Club",
         initiativePP: "/images/image.png",
         isFavorite: true,
