@@ -27,6 +27,7 @@ export type Post = {
     initiativeURL: string;
     initiativeName: string;
     initiativePP: string;
+    initiativeID: number;
     isFavorite: boolean;
 };
 
@@ -63,6 +64,7 @@ export const testPosts: Post[] = [
         initiativeURL: "slow-mornings-club",
         initiativeName: "Slow Mornings Club",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
     {
@@ -98,6 +100,7 @@ export const testPosts: Post[] = [
         initiativeURL: "green-hearts",
         initiativeName: "Green Hearts Collective",
         initiativePP: "/images/image.png",
+        initiativeID: 2,
         isFavorite: true,
     },
 
@@ -132,6 +135,7 @@ export const testPosts: Post[] = [
         initiativeURL: "creative-minds-nbg",
         initiativeName: "Creative Minds Nuremberg",
         initiativePP: "/images/image.png",
+        initiativeID: 3,
         isFavorite: false,
     },
 
@@ -168,6 +172,7 @@ export const testPosts: Post[] = [
         initiativeURL: "green-hearts",
         initiativeName: "Green Hearts Collective",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
 
@@ -202,6 +207,7 @@ export const testPosts: Post[] = [
         initiativeURL: "green-hearts",
         initiativeName: "Creative Minds Nuremberg",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: false,
     },
 
@@ -237,6 +243,7 @@ export const testPosts: Post[] = [
         initiativeURL: "slow-mornings-club",
         initiativeName: "Slow Mornings Club",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
     {
@@ -272,6 +279,7 @@ export const testPosts: Post[] = [
         initiativeURL: "green-hearts",
         initiativeName: "Green Hearts Collective",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
 
@@ -306,6 +314,7 @@ export const testPosts: Post[] = [
         initiativeURL: "green-hearts",
         initiativeName: "Creative Minds Nuremberg",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: false,
     },
 
@@ -341,6 +350,7 @@ export const testPosts: Post[] = [
         initiativeURL: "slow-mornings-club",
         initiativeName: "Slow Mornings Club",
         initiativePP: "/images/image.png",
+        initiativeID: 1,
         isFavorite: true,
     },
 ];

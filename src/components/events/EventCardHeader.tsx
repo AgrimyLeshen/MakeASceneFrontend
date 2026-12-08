@@ -4,7 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import type { Post } from "../../testdata/EventPostData";
 import MaskIcon from "@/components/shared/MaskIcon";
-
+import Link from "next/link";
+import type { Route } from "next";
 import calendarIcon from "../../app/oldJsVersion/assets/addCalendar.png";
 import { FavoriteButton } from "../shared/CardActions";
 
@@ -25,17 +26,15 @@ export default function EventCardHeader({
     return (
         <div className="flex items-center justify-between bg-event-header p-1.5 [container-type:inline-size]">
             <div className="flex min-w-0 items-center text-event-header-text gap-[2cqw]">
-                <img
-                    src={post.initiativePP}
-                    alt={post.initiativeName}
-                    className="aspect-square w-[7cqw] shrink-0 rounded-sm object-cover"
-                />
-
-                <Link
-                    href={`/organizer/${post.initiativeURL}`}
-                    className="min-w-0 font-semibold leading-[1.1] text-[clamp(8px,3.6cqw,20px)] hover:underline"
-                >
-                    {post.initiativeName}
+                    <img
+                        src={post.initiativePP}
+                        alt={post.initiativeName}
+                        className="aspect-square w-[7cqw] shrink-0 rounded-sm object-cover"
+                    />
+                <Link href={`/organizer/${post.initiativeID}` as Route}>
+                    <span className="min-w-0 font-semibold leading-[1.1] text-[clamp(8px,3.6cqw,20px)]">
+                        {post.initiativeName}
+                    </span>
                 </Link>
             </div>
 
