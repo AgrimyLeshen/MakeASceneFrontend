@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Route } from "next";
-import { setSubscription, type SubscriptionKind } from "@/lib/subscriptions";
+import { setSubscription, type SubscriptionKind } from "@/lib/userActions";
 
 const LOGIN_ROUTE = "/login";
 

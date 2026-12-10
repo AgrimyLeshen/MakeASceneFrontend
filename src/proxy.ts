@@ -6,8 +6,9 @@ import {
   isExpired,
   refreshTokens,
   type Tokens,
-} from "@/lib/tokens"
+} from "@/lib/tokens";
 
+// Refreshes session cookies in the response before matched Server Components read them.
 // Login-only pages. A path is protected when it equals an entry or lies below it ("/tags" and "/tags/x", not "/tagsfoo").
 // Add new ones here AND in the matcher at the bottom.
 const PROTECTED = [
@@ -47,10 +48,16 @@ export async function proxy(request: NextRequest) {
     loggedIn = newTokens !== null;
   }
 
+  const shouldClearTokens = !loggedIn && Boolean(access || refresh);
+
   function applyTokens(response: NextResponse) {
-    if(newTokens) {
+    if (newTokens) {
       response.cookies.set(ACCESS_COOKIE, newTokens.access_token, cookieOptions(newTokens.access_token));
       response.cookies.set(REFRESH_COOKIE, newTokens.refresh_token, cookieOptions(newTokens.refresh_token, true));
+    } else if (shouldClearTokens) {
+      // Cookie mutation belongs here (Proxy response), never in a Server Component.
+      response.cookies.delete(ACCESS_COOKIE);
+      response.cookies.delete(REFRESH_COOKIE);
     }
     return response;
   }
@@ -85,7 +92,9 @@ export async function proxy(request: NextRequest) {
 
 // The proxy only runs on these paths. Add protected pages here too.
 export const config = {
+  // Refresh the session before root-layout user data loads on public pages too.
   matcher: [
+    "/",
     "/login",
     "/register",
     "/dashboard/:path*",
@@ -95,7 +104,7 @@ export const config = {
     "/events/:path*",
     "/subscriptions/:path*",
     "/blocked/:path*",
-    "/organizer/:id/:path+",
+    "/organizer/:path*",
     "/myscene/:path*",
     "/nearby/:path*", 
     "/getinvolved/:path*",

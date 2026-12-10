@@ -1,3 +1,4 @@
+// Tag search route: its API query is shared with filter autocomplete in SearchAPI.ts.
 import SearchControls from "@/components/search/SearchControls";
 import { HeaderConfigPublisher } from "@/components/header/HeaderContext";
 import { DEFAULT_HEADER_CONFIG } from "@/components/header/header-config-data";

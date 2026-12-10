@@ -1,6 +1,7 @@
+// Login server action calls the backend through apiClient and saves tokens via session.ts.
 import { redirect } from "next/navigation";
-import { decodeJwt } from "jose";
 import { setSession } from "@/lib/session";
+import { apiFetch } from "@/lib/apiClient";
 
 export const metadata = { title: "Login" };
 
@@ -19,7 +20,7 @@ export default async function LoginPage({
 
     let res: Response;
     try {
-      res = await fetch(`https://api.makeascene.social/v1/auth/sessions`, {
+      res = await apiFetch("/auth/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),

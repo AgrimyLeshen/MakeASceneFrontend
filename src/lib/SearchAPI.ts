@@ -1,4 +1,5 @@
 
+// Server-side search domain: parsing, backend queries and API-to-UI transformations.
 import type { Post } from "@/testdata/EventPostData";
 import type {
   Initiative,
@@ -6,14 +7,14 @@ import type {
   Tag,
   TagSearchResult,
 } from "@/lib/Search";
-import { getSubscriptions } from "@/lib/subscribed";
+import { getSubscriptions } from "@/lib/userData";
+import { apiJson, type ApiParams } from "@/lib/apiClient";
 
 // ============================================================
 // 1. Configuration
 // ============================================================
 
-const API =
-  process.env.API_URL ?? "https://api.makeascene.social/v1";
+
 
 const TZ = "Europe/Berlin";
 
@@ -74,10 +75,7 @@ const placeIds = (ids: string[]) =>
 // 3. API types
 // ============================================================
 
-type Params = Record<
-  string,
-  string | number | boolean | (string | number)[] | undefined
->;
+type Params = ApiParams;
 
 type ApiTag = {
   id: number;
@@ -122,50 +120,8 @@ export type ApiLocation = {
 // 4. HTTP utilities
 // ============================================================
 
-async function get<T>(
-  path: string,
-  params: Params = {}
-): Promise<T> {
-  const searchParams = new URLSearchParams();
-
-  for (const [key, value] of Object.entries(params)) {
-    if (value === undefined) continue;
-
-    if (Array.isArray(value)) {
-      value.forEach((item) =>
-        searchParams.append(key, String(item))
-      );
-    } else {
-      searchParams.set(key, String(value));
-    }
-  }
-
-  const queryString = searchParams.toString();
-  const url = `${API}${path}${queryString ? `?${queryString}` : ""}`;
-
-  console.log("[API] →", url);
-
-  const response = await fetch(url, {
-    next: { revalidate: 30 },
-  });
-
-  console.log("[API] ←", response.status, url);
-
-  if (!response.ok) {
-    const body = await response.text();
-
-    console.error("API request failed:", {
-      url,
-      status: response.status,
-      body,
-    });
-
-    throw new Error(
-      `GET ${path} failed: ${response.status}`
-    );
-  }
-
-  return response.json() as Promise<T>;
+async function get<T>(path: string, params: Params = {}): Promise<T> {
+  return apiJson<T>(path, params, { next: { revalidate: 30 } });
 }
 
 // ============================================================
@@ -365,6 +321,15 @@ export async function searchInitiatives(
   }));
 }
 
+// One normalizer and one backend query contract for both the tags page and filter dropdown.
+function tagSearchParams(text: string) {
+  const query = text.replace(/^#/, "").trim();
+  return {
+    query: query || undefined,
+    autocomplete: query ? false : undefined,
+  };
+}
+
 // ============================================================
 // 8. Tag search
 // ============================================================
@@ -372,26 +337,13 @@ export async function searchInitiatives(
 export async function searchTags(
   query: SearchQuery
 ): Promise<TagSearchResult> {
-  const searchQuery = query.q.replace(/^#/, "").trim();
+  const params = tagSearchParams(query.q);
+  const response = await get<ApiTagResponse>("/tags", params);
 
-
-  // Fetch tags from the backend.
-  const response = await get<ApiTagResponse>(
-    "/tags",
-    {
-      query: searchQuery || undefined,
-      autocomplete: searchQuery ? false : undefined,
-    }
-
-  );
 
   const tags = response.tags ?? [];
 
-  console.log("TAG SEARCH DEBUG:", {
-    searchQuery: searchQuery || "(all tag)",
-    returnedTags: tags.length,
-    tags,
-  });
+
 
   // Fetch event previews for each tag.
   const events = await Promise.all(
@@ -420,13 +372,10 @@ export async function searchTags(
 
 /** Tags matching a text: the same request as the Tags search page (GET /tags). */
 export async function findTags(text: string): Promise<ApiTag[]> {
-  const query = text.replace(/^#/, "").trim();
-  if (!query) return []; // the sidebar shows nothing until the user types
+  const params = tagSearchParams(text);
+  if (!params.query) return [];
 
-  const response = await get<ApiTagResponse>("/tags", {
-    query,
-    autocomplete: false, // exactly what searchTags sends
-  });
+  const response = await get<ApiTagResponse>("/tags", params);
   return response.tags ?? [];
 }
 

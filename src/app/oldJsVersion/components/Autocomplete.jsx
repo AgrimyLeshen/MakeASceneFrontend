@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from "react";
 import "../css/Autocomplete.css";
 
+// Legacy autocomplete shares the same-origin filter-search API as the current filter UI.
+
 function Autocomplete({ placeholder = "Search...", onSelect }) {
     const [query, setQuery] = useState("");
     const [options, setOptions] = useState([]);
@@ -20,28 +22,20 @@ function Autocomplete({ placeholder = "Search...", onSelect }) {
                 setLoading(true);
 
                 const params = new URLSearchParams({
-                    query: query,
-                    autocomplete: true,
-                    page: 1,
+                    kind: "tags",
+                    q: query.trim(),
                 });
 
                 const res = await fetch(
-                    `http://127.0.0.1:5000/v1/tags?${params}`,
-                    {
-                        signal: controller.signal,
-                    }
+                    `/api/filter-search?${params}`,
+                    { signal: controller.signal }
                 );
 
                 if (!res.ok) {
                     throw new Error(`HTTP error! status: ${res.status}`);
                 }
 
-                const data = await res.json();
-
-                console.log("API response:", data);
-
-                const tags = data?.tags ?? [];
-
+                const tags = await res.json();
                 setOptions(Array.isArray(tags) ? tags : []);
             } catch (err) {
                 if (err.name !== "AbortError") {

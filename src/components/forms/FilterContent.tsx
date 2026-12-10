@@ -1,4 +1,5 @@
 "use client";
+// Reads API-backed pools from the root provider; writes marks through userActions.
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Route } from "next";
@@ -9,7 +10,8 @@ import type { FilterData, FilterState, Mark, Selection } from "./Filter";
 import Dropdown from "@/components/shared/Dropdown";
 import DateField from "@/components/shared/DataField";
 import { useFilterPools } from "./FilterDataProvider";
-import { setFilterMark } from "@/lib/marks";
+import { setFilterMark } from "@/lib/userActions";
+import { getWhatFilterIds, mergeFilterMarks, removeInactivePick } from "./filterState";
 
 /**
  * The filter sidebar. Two kinds of state, two homes:
@@ -104,8 +106,14 @@ export default function FilterContent({ sections = ALL_SECTIONS }: FilterContent
   // the URL only holds ids; names come from the saved lists, from search results, or from a lookup
   const poolNames = Object.fromEntries([...tags, ...locations].map((f) => [f.id, f.name]));
   const [learned, setLearned] = useState<Record<string, string>>({});
-  const learn = (items: Item[]) =>
-    setLearned((l) => ({ ...l, ...Object.fromEntries(items.map((i) => [i.id, i.name])) }));
+
+  const learn = (items: Item[]) => {
+    setLearned((previous) => ({
+      ...previous,
+      ...Object.fromEntries(items.map((item) => [item.id, item.name])),
+    }));
+
+  };
 
   const nameOf = (id: string) => learned[id] ?? poolNames[id] ?? (id.startsWith("loc:") ? "Location" : "Tag");
   const item = (id: string): Item => ({ id, name: nameOf(id) });
@@ -114,39 +122,55 @@ export default function FilterContent({ sections = ALL_SECTIONS }: FilterContent
 
   const marksFromLists = () => {
     const result: Record<string, Mark> = {};
-    for (const f of [...tags, ...locations]) if (f.mark && f.mark !== "none") result[f.id] = f.mark;
+    for (const filter of [...tags, ...locations]) result[filter.id] = filter.mark ?? "none";
     return result;
   };
 
-  const [marks, setMarks] = useState<Record<string, Mark>>(marksFromLists);
-
-  // fresh data from the server (e.g. after a login) replaces the local copy
-  const signature = JSON.stringify(marksFromLists());
-  const [seenSignature, setSeenSignature] = useState(signature);
-  if (seenSignature !== signature) {
-    setSeenSignature(signature);
-    setMarks(marksFromLists());
-  }
-
+  const [markOverrides, setMarkOverrides] = useState<Record<string, Mark>>({});
+  const marks = mergeFilterMarks(marksFromLists(), markOverrides);
   const markOf = (id: string): Mark => marks[id] ?? "none";
   const pending = useRef(new Set<string>()); // one request per filter at a time
 
-  const changeMark = async (id: string, from: Mark, to: Mark, selectionAfter: Selection) => {
+  const changeMark = async (
+    id: string,
+    from: Mark,
+    to: Mark,
+    selectionAfter: Selection
+  ) => {
     if (pending.current.has(id)) return;
+
     pending.current.add(id);
 
-    setMarks((m) => ({ ...m, [id]: to })); // optimistic
+    setMarkOverrides((previous) => ({
+      ...previous,
+      [id]: to,
+    }));
+
     try {
       const result = await setFilterMark(id, from, to);
-      setMarks((m) => ({ ...m, [id]: result.mark })); // what the backend really has now
+
+      setMarkOverrides((previous) => ({
+        ...previous,
+        [id]: result.mark,
+      }));
 
       if (result.ok) {
-        applySelection(id, selectionAfter, result.mark); // the selection follows only after the mark worked
+        applySelection(id, selectionAfter, result.mark);
+        setPicked((previous) => new Set(
+          removeInactivePick([...previous], id, result.mark, selectionAfter),
+        ));
       } else if (result.reason === "unauthenticated") {
-        router.push(`/login?from=${encodeURIComponent(window.location.pathname + window.location.search)}` as Route);
+        router.push(
+          `/login?from=${encodeURIComponent(
+            window.location.pathname + window.location.search
+          )}` as Route
+        );
       }
     } catch {
-      setMarks((m) => ({ ...m, [id]: from }));
+      setMarkOverrides((previous) => ({
+        ...previous,
+        [id]: from,
+      }));
     } finally {
       pending.current.delete(id);
     }
@@ -172,7 +196,7 @@ export default function FilterContent({ sections = ALL_SECTIONS }: FilterContent
 
   /* ---------------- picked from a search dropdown ---------------- */
 
-  // Filters the user touched in a dropdown stay in the What? / Where? list, even when set back to "none".
+  // Keep neutral search picks visible; a successful unsubscribe removes them when no URL selection remains.
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const handlePickedChange = (id: string, next: FilterState) => {
     setPicked((p) => new Set(p).add(id));
@@ -188,7 +212,7 @@ export default function FilterContent({ sections = ALL_SECTIONS }: FilterContent
 
   const subscribedItems = idsWithMark("subscribed").map(item).sort(byName);
   const blockedItems = idsWithMark("blocked").map(item).sort(byName);
-  const whatItems = activeIds.filter((id) => id.startsWith("tag:") && markOf(id) !== "blocked").map(item).sort(byName);
+  const whatItems = getWhatFilterIds([...included], [...excluded], [...picked], marks).map(item).sort(byName);
   const whereItems = activeIds.filter((id) => id.startsWith("loc:") && markOf(id) !== "blocked").map(item).sort(byName);
 
   // tag ids from the URL that nobody knows the name of yet (e.g. after a reload) -> look them up once

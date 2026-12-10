@@ -1,4 +1,6 @@
+// JWT/cookie expiry helpers and refresh-token exchange; uses the shared apiClient for refresh.
 import { decodeJwt } from "jose";
+import { apiFetch } from "@/lib/apiClient";
 
 export const ACCESS_COOKIE = "access_token";
 export const REFRESH_COOKIE = "refresh_token";
@@ -38,7 +40,7 @@ export function cookieOptions(token: string, isRefresh = false) {
 
 export async function refreshTokens(refreshToken: string): Promise<Tokens | null> {
   try {
-    const res = await fetch(`https://api.makeascene.social/v1/auth/sessions`, {
+    const res = await apiFetch("/auth/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ refresh_token: refreshToken }),

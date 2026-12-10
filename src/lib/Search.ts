@@ -1,4 +1,4 @@
-// your event type – what EventCard takes
+// Search domain/API models shared by SearchAPI and search UI components.
 import type { Post } from "@/testdata/EventPostData";
 
 /** GET /site_accounts item, exactly as the API returns it */

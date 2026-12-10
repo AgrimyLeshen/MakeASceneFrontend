@@ -1,14 +1,8 @@
 "use client";
 
-import { useState } from "react";
-
-export type Selection = "none" | "include" | "exclude";
-export type Mark = "none" | "subscribed" | "blocked";
-
-export type FilterState = {
-  selection: Selection;
-  mark: Mark;
-};
+import { filterStateFromProps } from "./filterState";
+import type { FilterState, Mark, Selection } from "./filterState";
+export type { FilterState, Mark, Selection } from "./filterState";
 
 export type FilterData = {
   id: string;
@@ -21,11 +15,8 @@ type FilterProps = FilterData & {
   onChange?: (id: string, state: FilterState) => void;
 };
 
-// Blocked filters are always excluded. Subscribed filters can be in any selection
-function initialState(selection?: Selection, mark: Mark = "none"): FilterState {
-  if (mark === "blocked") return { mark, selection: "exclude" };
-  return { mark, selection: selection ?? "none" };
-}
+// Row state is controlled by FilterContent; blocked rows always resolve to excluded.
+
 
 
 
@@ -90,10 +81,9 @@ const mainButton =
 
 export function Filter({ id, name, selection, mark, onChange }: FilterProps) {
 
-  const [state, setState] = useState<FilterState>(() => initialState(selection, mark));
+  const state = filterStateFromProps(selection, mark);
 
   const update = (next: FilterState) => {
-    setState(next);
     onChange?.(id, next);
   };
 

@@ -1,8 +1,8 @@
 import "server-only";
+// Server-only authenticated transport; refresh/retry is opt-in for cookie-writing contexts.
 import { clearSession, getRefreshToken, getSession, setSession } from "@/lib/session";
 import { isExpired, refreshTokens } from "@/lib/tokens";
-
-const API = process.env.API_URL ?? "https://api.makeascene.social/v1";
+import { apiFetch } from "@/lib/apiClient";
 
 
 async function accessToken(canRefresh: boolean, force = false): Promise<string | null> {
@@ -23,13 +23,15 @@ async function accessToken(canRefresh: boolean, force = false): Promise<string |
 }
 
 
+
+/** Refresh is opt-in; pass canRefresh only from Server Actions or Route Handlers. */
 export async function authedFetch(
   path: string,
   method: "GET" | "POST" | "DELETE" = "GET",
-  { canRefresh = true }: { canRefresh?: boolean } = {}
+  { canRefresh = false }: { canRefresh?: boolean } = {}
 ): Promise<Response | null> {
   const send = (token: string) =>
-    fetch(`${API}${path}`, { method, headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
+    apiFetch(path, { method, headers: { Authorization: `Bearer ${token}` }, cache: "no-store" });
 
   let token = await accessToken(canRefresh);
   if (!token) return null;

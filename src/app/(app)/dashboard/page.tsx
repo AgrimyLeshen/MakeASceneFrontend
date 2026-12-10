@@ -1,5 +1,7 @@
+// Dashboard profile/logout backend requests use the shared apiClient.
 import { redirect } from "next/navigation";
 import { getSession, clearSession } from "@/lib/session";
+import { apiFetch } from "@/lib/apiClient";
 
 type User = { id: string; email: string };
 
@@ -13,7 +15,7 @@ export default async function DashboardPage({
   const token = await getSession();
   if (!token) redirect("/login");
 
-  const res = await fetch(`https://api.makeascene.social/v1/users/me`, {
+  const res = await apiFetch("/users/me", {
     headers: { Authorization: `Bearer ${token}` },
     cache: "no-store",
   });
@@ -36,7 +38,7 @@ export default async function DashboardPage({
 
     const accessToken = await getSession();
     try{
-        await fetch(`https://api.makeascene.social/v1/auth/logout`, {
+        await apiFetch("/auth/logout", {
         method: "DELETE",
         headers: { Authorization: `Bearer ${accessToken}` },
       });

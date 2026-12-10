@@ -1,8 +1,9 @@
+// Root server loader for session, initiatives and API-backed filter pools.
 import AppShell from "@/components/header/AppShell";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import {getUserInitiatives, hasValidSession,} from "@/lib/initiatives";
+import { getFilterPools, getUserInitiatives, hasValidSession } from "@/lib/userData";
 
 const inter = Inter({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-inter" });
 
@@ -18,9 +19,9 @@ export default async function RootLayout({children}: Readonly<{ children: React.
 
   const isLoggedIn = await hasValidSession();
 
-  const initiatives = isLoggedIn
-    ? await getUserInitiatives(1, 20)
-    : [];
+  const [initiatives, filterPools] = isLoggedIn
+    ? await Promise.all([getUserInitiatives(1, 20), getFilterPools()])
+    : [[], { tags: [], locations: [] }];
 
 
   return (
@@ -33,6 +34,7 @@ export default async function RootLayout({children}: Readonly<{ children: React.
             pfpSrc: item.picture || undefined,
           }))}
           isLoggedIn={isLoggedIn}
+          filterPools={filterPools}
         >
           {children}
         </AppShell>

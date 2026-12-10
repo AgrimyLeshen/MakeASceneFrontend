@@ -2,7 +2,7 @@
 
 import MaskIcon from "@/components/shared/MaskIcon";
 import { useSubscription } from "@/lib/useSubscripion";
-import type { SubscriptionKind } from "@/lib/subscriptions";
+import type { SubscriptionKind } from "@/lib/userActions";
 
 
 /**subscribe / unsubscribe (POST / DELETE /users/me/<kind>/{id})*/

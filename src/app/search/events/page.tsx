@@ -1,3 +1,4 @@
+// Event search route: parsing and backend work live in SearchAPI.ts.
 import SearchControls from "@/components/search/SearchControls";
 import EventList from "@/components/events/EventList";
 import { HeaderConfigPublisher } from "@/components/header/HeaderContext";

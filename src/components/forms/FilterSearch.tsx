@@ -1,4 +1,5 @@
 "use client";
+// Browser search calls the same-origin filter-search route, never the backend directly.
 
 import { useEffect, useId, useRef, useState } from "react";
 import FilterList from "./FilterList";

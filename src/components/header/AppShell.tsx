@@ -2,6 +2,8 @@
 
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import type { FilterPools } from "@/components/forms/FilterDataProvider";
+import { FilterDataProvider } from "@/components/forms/FilterDataProvider";
 import Header from "@/components/header/Header";
 import { HeaderProvider, useHeaderConfig } from "@/components/header/HeaderContext";
 import ThemeScope from "@/components/ui/ThemeScope";
@@ -20,13 +22,20 @@ function AppContent({ children }: { children: ReactNode }) {
   );
 }
 
-export default function AppShell({ children, initiatives, isLoggedIn }: { children: ReactNode; initiatives: Initiative[]; isLoggedIn: boolean; }) {
+export default function AppShell({ children, initiatives, isLoggedIn, filterPools }: {
+  children: ReactNode;
+  initiatives: Initiative[];
+  isLoggedIn: boolean;
+  filterPools: FilterPools;
+}) {
   return (
-    <HeaderProvider
-      initialInitiatives={initiatives}
-      initialIsLoggedIn={isLoggedIn}
-    >
-      <AppContent>{children}</AppContent>
-    </HeaderProvider>
+    <FilterDataProvider value={filterPools}>
+      <HeaderProvider
+        initialInitiatives={initiatives}
+        initialIsLoggedIn={isLoggedIn}
+      >
+        <AppContent>{children}</AppContent>
+      </HeaderProvider>
+    </FilterDataProvider>
   );
 }
