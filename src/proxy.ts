@@ -96,6 +96,9 @@ export const config = {
     "/subscriptions/:path*",
     "/blocked/:path*",
     "/organizer/:id/:path+",
+    "/myscene/:path*",
+    "/nearby/:path*", 
+    "/getinvolved/:path*",
 
     // Not protected, but listed on purpose: pages whose hearts depend on the login state.
     // Running the proxy there refreshes an expired access token BEFORE the page renders.

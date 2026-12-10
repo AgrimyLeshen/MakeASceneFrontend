@@ -79,6 +79,9 @@ const defaultNav: NavItem[] = [
     { id: "getinvolved", label: "Get Involved", href: "/getinvolved" },
 ];
 
+/** Pages that have a filter sidebar. On every other page the filter button is not rendered. */
+const FILTER_PAGES = ["/nearby", "/myscene", "/getinvolved"];
+
 /** Debounce for search-as-you-type, in ms. */
 const SEARCH_DELAY = 300;
 
@@ -111,6 +114,8 @@ export default function Header({
     const headerConfig = useHeaderConfig(pathname); // page-specific sidebar content
 
     const onSearchPage = pathname.startsWith("/search");
+
+    const showFilter = FILTER_PAGES.some((p) => pathname === p || pathname.startsWith(p + "/"));
 
     const isItemActive = (item: NavItem) =>
         !!item.href && (pathname === item.href || pathname.startsWith(item.href + "/"));
@@ -319,11 +324,13 @@ export default function Header({
                             <img src="/search.svg" alt="search" className="h-5 w-5" />
                         </button>
 
-                        <FilterSideBar
-                            isOpen={panel === "filter"}
-                            onClick={() => togglePanel("filter")}
-                            controls="sidebar-filter"
-                        />
+                        {showFilter && (
+                            <FilterSideBar
+                                isOpen={panel === "filter"}
+                                onClick={() => togglePanel("filter")}
+                                controls="sidebar-filter"
+                            />
+                        )}
                     </div>
                 </div>
 

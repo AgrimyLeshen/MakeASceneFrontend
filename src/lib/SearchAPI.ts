@@ -110,6 +110,14 @@ type ApiEvent = {
   colors: string[];
 };
 
+export type ApiLocation = {
+  id: string;        // the place id the events search takes as `place-id`
+  name: string;
+  formatted: string;
+  lat: number;
+  lon: number;
+};
+
 // ============================================================
 // 4. HTTP utilities
 // ============================================================
@@ -277,6 +285,7 @@ async function toPosts(events: ApiEvent[]): Promise<Post[]> {
       description: event.description,
       initiativeName: event["owner-name"],
       initiativePP: event["owner-picture"],
+      initiativeID: event["owner-id"],
       isFavorite: subscribedEvents.has(event.id),
     };
   });
@@ -303,10 +312,8 @@ export async function searchEvents(
   page?: number
 ): Promise<Post[]> {
   const locations = query.location
-    ? await get<{ id: string }[]>("/location", {
-        q: query.location,
-      }).catch(() => [])
-    : [];
+  ? await findLocations(query.location).catch(() => [])
+  : [];
 
   const events = await get<ApiEvent[]>("/event", {
     name: query.q || undefined,
@@ -409,4 +416,24 @@ export async function searchTags(
     top: results.slice(0, 4),
     related: results.slice(4),
   };
+}
+
+/** Tags matching a text: the same request as the Tags search page (GET /tags). */
+export async function findTags(text: string): Promise<ApiTag[]> {
+  const query = text.replace(/^#/, "").trim();
+  if (!query) return []; // the sidebar shows nothing until the user types
+
+  const response = await get<ApiTagResponse>("/tags", {
+    query,
+    autocomplete: false, // exactly what searchTags sends
+  });
+  return response.tags ?? [];
+}
+
+
+/** Places matching a text (GET /location). */
+export async function findLocations(text: string): Promise<ApiLocation[]> {
+  const q = text.trim();
+  if (!q) return [];
+  return get<ApiLocation[]>("/location", { q, force_api: false });
 }
