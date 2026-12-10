@@ -62,26 +62,12 @@ function fileToBase64(file: File): Promise<string> {
 export default function EditOrganizerPage() {
     const { slug } = useParams<{ slug: string }>();
     const router = useRouter();
+    const cleanupFrame = useRef<number | null>(null);
 
     // Scroll restoration
 
     const scrollPosition = useRef(0);
 
-    useLayoutEffect(() => {
-        window.history.scrollRestoration = "manual";
-
-        window.scrollTo({
-            top: 0,
-            left: 0,
-            behavior: "instant",
-        });
-
-        scrollPosition.current = window.scrollY;
-
-        return () => {
-            window.history.scrollRestoration = "auto";
-        };
-    }, []);
 
     // State
 
@@ -95,6 +81,7 @@ export default function EditOrganizerPage() {
 
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
+    const [loadingEvents, setLoadingEvents] = useState(true);
 
     // Editing state
 
@@ -217,12 +204,8 @@ export default function EditOrganizerPage() {
                     }),
                 ]);
 
-                if (!eventsResponse.ok) {
-                    throw new Error("Failed to load events");
-                }
-
-                if (!subscriptionsResponse.ok) {
-                    throw new Error("Failed to load subscriptions");
+                if (!eventsResponse.ok || !subscriptionsResponse.ok) {
+                    throw new Error("Failed to load events or subscriptions");
                 }
 
                 const data: Event[] = await eventsResponse.json();
@@ -231,14 +214,14 @@ export default function EditOrganizerPage() {
 
                 const filledEvents = data.map((event) => ({
                     ...event,
-                    subscribed: subscriptions.events.includes(event.id),
+                    subscribed: subscriptions.events.includes(Number(event.id)),
                 }));
 
-                if (!cancelled) {
-                    setEvents(filledEvents);
-                }
+                if (!cancelled) setEvents(filledEvents);
             } catch (error) {
                 console.error("Error fetching events:", error);
+            } finally {
+                if (!cancelled) setLoadingEvents(false);
             }
         };
 
@@ -248,6 +231,34 @@ export default function EditOrganizerPage() {
             cancelled = true;
         };
     }, [slug]);
+
+    useLayoutEffect(() => {
+        window.history.scrollRestoration = "manual";
+
+        if (loadingOrganizer || loadingOwnership || loadingEvents) return;
+
+        const frame1 = requestAnimationFrame(() => {
+            const frame2 = requestAnimationFrame(() => {
+                window.scrollTo({
+                    top: 0,
+                    left: 0,
+                    behavior: "instant",
+                });
+
+                document.documentElement.scrollTop = 0;
+                document.body.scrollTop = 0;
+            });
+
+            cleanupFrame.current = frame2;
+        });
+
+        return () => {
+            cancelAnimationFrame(frame1);
+            if (cleanupFrame.current) {
+                cancelAnimationFrame(cleanupFrame.current);
+            }
+        };
+    }, [loadingOrganizer, loadingOwnership, loadingEvents]);
 
     // Organizer data and ownership
 
@@ -856,9 +867,41 @@ export default function EditOrganizerPage() {
                                 </div>
                                 </PageContent>
                         </>
+                        
                     )}
                 />
+                <PageContent className="flex items-center gap-2 py-2">
+                    <div
+                        className="flex-1 h-px"
+                        style={{ backgroundColor: textColor, opacity: 0.3 }}
+                    />
 
+                    <button
+                        type="button"
+                        onClick={() => addSectionAt(sections.length)}
+                        className="flex h-8 w-8 shrink-0 items-center justify-center cursor-pointer"
+                        title="Add section"
+                        aria-label="Add section"
+                    >
+                        <span
+                            className="block h-8 w-9"
+                            style={{
+                                backgroundColor: textColor,
+                                maskImage: "url('/Add.svg')",
+                                WebkitMaskImage: "url('/Add.svg')",
+                                maskRepeat: "no-repeat",
+                                WebkitMaskRepeat: "no-repeat",
+                                maskSize: "contain",
+                                WebkitMaskSize: "contain",
+                            }}
+                        />
+                    </button>
+
+                    <div
+                        className="flex-1 h-px"
+                        style={{ backgroundColor: textColor, opacity: 0.3 }}
+                    />
+                </PageContent>
             </div>
         </>
     );
