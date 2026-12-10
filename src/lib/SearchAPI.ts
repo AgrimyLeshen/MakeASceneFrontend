@@ -1,5 +1,5 @@
 
-import type { Post } from "@/testdata/EventPostData";
+import type { Event } from "@/lib/events"; 
 import type {
   Initiative,
   SiteAccount,
@@ -89,26 +89,6 @@ type ApiTagResponse = {
   tags: ApiTag[];
 };
 
-type ApiEvent = {
-  id: number;
-  name: string;
-  description: string;
-  from: string;
-  till: string;
-  tags: number[];
-  "place-data": unknown;
-  layout: number;
-  data: unknown[];
-  "owner-id": number;
-  "owner-name": string;
-  repeating: string;
-  access: string[];
-  "owner-picture": string;
-  "detail-data": unknown[];
-  collaborators: unknown[];
-  visible: boolean;
-  colors: string[];
-};
 
 // ============================================================
 // 4. HTTP utilities
@@ -160,40 +140,7 @@ async function get<T>(
   return response.json() as Promise<T>;
 }
 
-// ============================================================
-// 5. Event transformation: API event -> Post
-// ============================================================
 
-const formatDate = (date: Date) =>
-  date.toLocaleDateString("de-DE", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: TZ,
-  });
-
-const formatTime = (date: Date) =>
-  date.toLocaleTimeString("de-DE", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: TZ,
-  });
-
-function getDataItem(
-  data: unknown[],
-  key: "image" | "text"
-): string {
-  const item = data.find(
-    (entry): entry is Record<string, unknown> =>
-      typeof entry === "object" &&
-      entry !== null &&
-      key in entry
-  );
-
-  return typeof item?.[key] === "string"
-    ? item[key] as string
-    : "";
-}
 
 // Cache tag names to avoid repeated API requests.
 const tagNameCache = new Map<number, string>();
@@ -217,78 +164,12 @@ async function getTagNames(ids: number[]) {
   return tagNameCache;
 }
 
-async function toPosts(events: ApiEvent[]): Promise<Post[]> {
-
-  const names = await getTagNames(
-    events.flatMap((event) => event.tags)
-  );
-
-  const { events: subscribedEvents } = await getSubscriptions();
-
-  return events.map((event): Post => {
-    const from = new Date(event.from);
-    const till = new Date(event.till);
-
-    const place = event["place-data"] as
-      | { formatted?: string }
-      | string
-      | null;
-
-    return {
-      id: String(event.id),
-      layoutType: LAYOUTS[event.layout] ?? "basic",
-      name: event.name,
-
-      location:
-        typeof place === "object" && place
-          ? place.formatted ?? ""
-          : "",
-
-      date:
-        formatDate(from) === formatDate(till)
-          ? {
-              type: "single",
-              value: formatDate(from),
-            }
-          : {
-              type: "range",
-              from: formatDate(from),
-              to: formatDate(till),
-            },
-
-      time: {
-        type: "range",
-        from: formatTime(from),
-        to: formatTime(till),
-      },
-
-      access: event.access.map((name) => ({
-        name,
-        selected: true,
-      })),
-
-      tags: event.tags
-        .map((id) => names.get(id))
-        .filter((name): name is string => !!name),
-
-      image: getDataItem(event.data, "image"),
-      colors: event.colors as Post["colors"],
-      slogan: getDataItem(event.data, "text"),
-      description: event.description,
-      initiativeName: event["owner-name"],
-      initiativePP: event["owner-picture"],
-      isFavorite: subscribedEvents.has(event.id),
-    };
-  });
-}
-
 // Fetch event previews. Failures here should not break search results.
 async function getPreviews(
   params: Params,
-): Promise<Post[]> {
+): Promise<Event[]> {
   try {
-    const events = await get<ApiEvent[]>("/event", params);
-    return await toPosts(events);
+    return await get<Event[]>("/event", params);
   } catch {
     return [];
   }
@@ -301,14 +182,14 @@ async function getPreviews(
 export async function searchEvents(
   query: SearchQuery,
   page?: number
-): Promise<Post[]> {
+): Promise<Event[]> {
   const locations = query.location
     ? await get<{ id: string }[]>("/location", {
         q: query.location,
       }).catch(() => [])
     : [];
 
-  const events = await get<ApiEvent[]>("/event", {
+  const events = await get<Event[]>("/event", {
     name: query.q || undefined,
     included_tags: tagIds(query.include),
     excluded_tags: tagIds(query.exclude),
@@ -323,7 +204,7 @@ export async function searchEvents(
   });
 
 
-  return toPosts(events);
+  return events;
 }
 
 // ============================================================

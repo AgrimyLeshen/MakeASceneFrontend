@@ -1,8 +1,9 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
-import { organizerTestData } from "@/testdata/organizer";
+import { useEffect, useState, useLayoutEffect, useRef } from "react";
+import { Organizer } from "@/lib/initiatives";
+import { Event } from "@/lib/events";
 import EventCard from "@/components/events/EventCard";
 import PageContent from "@/components/shared/PageContent";
 import OrganizerSection from "@/components/sections/OrganizerSections";
@@ -12,11 +13,12 @@ import { ALL_MENU_SECTIONS, DEFAULT_ABOUT_LINKS } from '@/components/forms/Hambu
 import { HeaderConfigPublisher } from '@/components/header/HeaderContext';
 import type { HeaderConfig } from '@/components/header/header-config-data';
 import MaskIcon from "@/components/shared/MaskIcon";
+import {
+    sectionTestData,
+    type Sections,
+    type CombinedSectionItem,
+} from "@/testdata/organizer";
 
-type User = {
-  id: string;
-  email: string;
-};
 
 const filters: FilterData[] = [
   { id: "music", name: "Musik" },                                   // none
@@ -37,8 +39,8 @@ export const headerConfig = {
   },
   hamburgerContent: {
     initiatives: [
-      { id: "a", name: "Initiative Name", hasNotification: true, href: "/organizer" },
-      { id: "b", name: "Initiative Name", href: "/initiative/b" },
+      { id: "a", name: "Initiative Name", hasNotification: true},
+      { id: "b", name: "Initiative Name"},
     ],
     hasUnreadNotifications: true,
     aboutLinks: [...DEFAULT_ABOUT_LINKS],
@@ -50,72 +52,205 @@ export default function OrganizerPage() {
     const { slug } = useParams<{ slug: string }>();
     const router = useRouter();
 
-    const organizer = organizerTestData.find(
-        (item) => item.URL === slug
-    );
+    useLayoutEffect(() => {
+        window.history.scrollRestoration = "manual";
 
-    const [currentUser, setCurrentUser] = useState<User | null>(null);
-    const [loadingUser, setLoadingUser] = useState(true);
+        window.scrollTo({
+            top: 0,
+            left: 0,
+            behavior: "instant",
+        });
+
+        return () => {
+            window.history.scrollRestoration = "auto";
+        };
+    }, []);
+
+    const scrollPosition = useRef(0);
+
+    useLayoutEffect(() => {
+        scrollPosition.current = window.scrollY;
+    }, []);
+
+    useEffect(() => {
+        window.history.scrollRestoration = "manual";
+
+        return () => {
+            window.history.scrollRestoration = "auto";
+        };
+    }, []);
+
+    // State
+
+    const [organizer, setOrganizer] = useState<Organizer | null>(null);
+    const [loadingOrganizer, setLoadingOrganizer] = useState(true);
+
+    const [ownedInitiatives, setOwnedInitiatives] = useState<Organizer[]>([]);
+    const [loadingOwnership, setLoadingOwnership] = useState(true);
+
+    const [events, setEvents] = useState<Event[]>([]);
+
+    const [isSubscribed, setIsSubscribed] = useState(false);
+    const [isNotification, setIsNotification] = useState(false);
+
+    // Fetch organizer
 
     useEffect(() => {
         let cancelled = false;
 
-        async function fetchCurrentUser() {
-            try {
-                const res = await fetch("/api/auth/me", {
-                    cache: "no-store",
-                });
+        const fetchOrganizer = async () => {
+        setLoadingOrganizer(true);
 
-                if (res.status === 401) {
-                    if (!cancelled) {
-                        setCurrentUser(null);
-                    }
-                    return;
-                }
+        try {
+            const response = await fetch(`/api/site-accounts/${slug}`, {
+            cache: "no-store",
+            });
 
-                if (!res.ok) {
-                    throw new Error(
-                    `User konnte nicht geladen werden (${res.status}).`
-                    );
-                }
+            if (!response.ok) {
+            const errorText = await response.text();
 
-                const user: User = await res.json();
+            console.error(
+                "Organizer API error:",
+                response.status,
+                errorText
+            );
 
-                if (!cancelled) {
-                    setCurrentUser(user);
-                }
-                } catch (error) {
-                console.error("Error fetching current user:", error);
+            throw new Error(`Failed to load organizer: ${response.status}`);
+            }
 
-                if (!cancelled) {
-                    setCurrentUser(null);
-                }
-                } finally {
-                if (!cancelled) {
-                    setLoadingUser(false);
-                }
+            const data: Organizer = await response.json();
+
+            if (!cancelled) {
+            setOrganizer(data);
+            }
+        } catch (error) {
+            console.error("Error fetching organizer:", error);
+
+            if (!cancelled) {
+            setOrganizer(null);
+            }
+        } finally {
+            if (!cancelled) {
+            setLoadingOrganizer(false);
             }
         }
+        };
 
-        fetchCurrentUser();
+        fetchOrganizer();
 
         return () => {
-            cancelled = true;
+        cancelled = true;
         };
-        }, [slug]);
+    }, [slug]);
+
+    // Fetch owned initiatives
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchOwnedInitiatives = async () => {
+        try {
+            const response = await fetch("/api/site-accounts/owned", {
+            cache: "no-store",
+            });
+
+            if (!response.ok) {
+            throw new Error("Failed to fetch owned initiatives");
+            }
+
+            const data: Organizer[] = await response.json();
+
+            if (!cancelled) {
+            setOwnedInitiatives(data);
+            }
+        } catch (error) {
+            console.error("Error fetching owned initiatives:", error);
+        } finally {
+            if (!cancelled) {
+            setLoadingOwnership(false);
+            }
+        }
+        };
+
+        fetchOwnedInitiatives();
+
+        return () => {
+        cancelled = true;
+        };
+    }, []);
+
+    // Fetch events
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchEvents = async () => {
+        try {
+            const response = await fetch(
+            `/api/site-accounts/${slug}/events`,
+            { cache: "no-store" }
+            );
+
+            if (!response.ok) {
+            throw new Error("Failed to load events");
+            }
+
+            const data: Event[] = await response.json();
+
+            if (!cancelled) {
+            setEvents(data);
+            }
+        } catch (error) {
+            console.error("Error fetching events:", error);
+        }
+        };
+
+        fetchEvents();
+
+        return () => {
+        cancelled = true;
+        };
+    }, [slug]);
+
+    // Loading and not-found states
+
+    if (loadingOrganizer) {
+        return <div className="p-10">Loading organizer...</div>;
+    }
 
     if (!organizer) {
         return <div className="p-10">Organizer not found</div>;
     }
 
-    const isOwner =
-        currentUser !== null &&
-        (organizer.owners?.includes(Number(currentUser.id)) ?? false);
+    // Organizer data and ownership
 
-    const [backgroundColor, accentColor, textColor] = organizer.colors;
+    const isOwner = ownedInitiatives.some(
+        (initiative) => String(initiative.id) === String(organizer.id)
+    );
 
-    const [isSubscribed, setIsSubscribed] = useState(false);
-    const [isNotification, setisNotification] = useState(false);
+    const [backgroundColor, accentColor, textColor] = organizer.colors?.length
+        ? organizer.colors
+        : [
+            "var(--background)",
+            "var(--header)",
+            "var(--text)",
+        ];
+
+    // Contact information
+
+    const location = organizer.contact.find(
+        (item) => item.type === "location"
+    )?.adress;
+
+    const contactInfo = organizer.contact.find(
+        (item) => item.type === "email"
+    )?.adress;
+
+    const website = organizer.contact.find(
+        (item) => item.type === "website"
+    )?.adress;
+
+    // Render
 
     return (
         <>
@@ -124,27 +259,35 @@ export default function OrganizerPage() {
             <div style={{ backgroundColor, color: textColor }} className="pb-16 lg:pt-12 md:pt-13 sm:pt-14 pt-14">
                 <div className="relative w-full">
                     {/* Bannerimage */}
-                    <img
-                        src={organizer.banner}
-                        alt={`${organizer.name} banner`}
-                        className="w-full h-72 object-cover"
-                    />
+                    {organizer.banner?.trim() ? (
+                        <img
+                            src={organizer.banner}
+                            alt={`${organizer.name} banner`}
+                            className="w-full h-72 object-cover"
+                        />
+                    ) : (
+                        <div className="w-full h-72 bg-neutral-200" />
+                    )}
 
                     {/* Top left field */}
                     <div 
                         className="absolute top-0 left-0 inline-flex max-w-[55%] items-center gap-3 rounded-br-lg bg-header/50 px-3 py-2 text-text"
                         style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 80%, transparent)`, color: textColor}}
                     >
-                        <img
-                            src={organizer.profilePic}
-                            alt="profilePic"
-                            className="h-6 md:h-8 lg:h-9 aspect-square rounded-md object-cover shrink-0"
-                        />
+                        {organizer.picture?.trim() ? (
+                            <img
+                                src={organizer.picture}
+                                alt="profilePic"
+                                className="h-6 md:h-8 lg:h-9 aspect-square rounded-md object-cover shrink-0"
+                            />
+                        ) : (
+                            <div className="h-6 md:h-8 lg:h-9 aspect-square rounded-md bg-neutral-200 shrink-0" />
+                        )}
                         <span className="inline-block w-fit max-w-full min-w-0 text-[clamp(11px,3cqw,16px)] font-semibold [overflow-wrap:anywhere]">{organizer.name}</span>
                     </div>
 
                     {/* Top right field */}
-                    {!isOwner ? (
+                    {loadingOwnership ? null : !isOwner ? (
                         <div className="absolute max-w-[calc(100%-150px)] top-0 right-0 flex flex-wrap justify-end flex-row m-2 md:m-3 gap-1 md:gap-2 shrink-0">
                             {isSubscribed ? (
                                 <div className="flex items-center rounded-md overflow-hidden"
@@ -152,7 +295,7 @@ export default function OrganizerPage() {
 
                                     {/* Notification toggle */}
                                     <button
-                                        onClick={() => setisNotification(!isNotification)}
+                                        onClick={() => setIsNotification(!isNotification)}
                                         className="px-2 py-1 transition-opacity hover:opacity-60"
                                     >
                                         <img
@@ -270,14 +413,14 @@ export default function OrganizerPage() {
                     >
                         <div className="flex items-center justify-end gap-3">
                             
-                            <span>{organizer.location}</span>
+                            <span>{location}</span>
                             <span className="top-1/2 flex text-icons" style={{ color: textColor}}>
                                     <MaskIcon src="/locations.svg" className="h-4 w-4 object-contain"/>
                             </span>
                         </div>
 
                         <div className="flex items-center justify-end gap-3">
-                            <span>{organizer.contactInfo}</span>
+                            <span>{contactInfo}</span>
                             <span className="top-1/2 flex text-icons" style={{ color: textColor}}>
                                     <MaskIcon src="/contact.svg" className="h-4 w-4 object-contain"/>
                             </span>
@@ -285,12 +428,12 @@ export default function OrganizerPage() {
 
                         <div className="flex items-center justify-end gap-3">
                         <a
-                                href={organizer.website}
+                                href={website}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="hover:underline"
                             >
-                                {organizer.website}
+                                {website}
                             </a>
                             <span className="top-1/2 flex text-icons" style={{ color: textColor}}>
                                     <MaskIcon src="/globe.svg" className="h-4 w-4 object-contain"/>
@@ -386,7 +529,7 @@ export default function OrganizerPage() {
 
                     <PageContent scrollable backgroundColor={accentColor} accentColor={textColor} className="pb-4">
                         <div className="flex items-center py-2" style={{ gap: "12px" }}>
-                            {organizer.events.map((event) => (
+                            {events.map((event) => (
                                 <div
                                     key={event.id}
                                     data-scroll-scale
@@ -401,10 +544,11 @@ export default function OrganizerPage() {
                 
 
                 {/* Sections */}
-                {organizer.sections.map((section, index) => (
+                {sectionTestData.map((section, index) => (
                     <OrganizerSection
                         key={`${section.layout_variant}-${index}`}
                         section={section}
+                        sectionIndex={index}
                         backgroundColor={backgroundColor}
                         accentColor={accentColor}
                         textColor={textColor}

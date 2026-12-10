@@ -2,7 +2,7 @@ import AppShell from "@/components/header/AppShell";
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import {getUserInitiatives, hasValidSession,} from "@/lib/initiatives";
+import {getUserInitiatives, hasValidSession,} from "@/lib/initiativesAPI";
 
 const inter = Inter({ subsets: ["latin"], weight: ["400", "700"], variable: "--font-inter" });
 

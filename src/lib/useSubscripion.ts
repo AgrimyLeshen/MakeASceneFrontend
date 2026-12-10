@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect} from "react";
 import { usePathname, useRouter } from "next/navigation";
 import type { Route } from "next";
 import { setSubscription, type SubscriptionKind } from "@/lib/subscriptions";
@@ -22,6 +22,13 @@ export function useSubscription(kind: SubscriptionKind, id: number, initial: boo
     const [subscribed, setSubscribed] = useState(initial);
     const busy = useRef(false); // ignore clicks while a request is running (keeps POST/DELETE in order)
 
+
+    useEffect(() => {
+        if (!busy.current) {
+            setSubscribed(initial);
+        }
+    }, [initial]);
+    
     const toggle = async () => {
         if (busy.current) return;
 

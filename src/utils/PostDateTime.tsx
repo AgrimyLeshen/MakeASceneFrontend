@@ -1,29 +1,39 @@
-import type { Post } from "../testdata/EventPostData";
 
-export function formatDate(date: Post["date"]) {
-    if (date.type === "single") return date.value;
+export function formatDate(from: string, till?: string | null) {
+    const start = new Date(from);
+    
+    const format = (date: Date) => ({
+        day: date.getDate(),
+        month: date.getMonth() + 1,
+        year: date.getFullYear(),
+    });
 
-    const parseDate = (value: string) => {
-        const [day, month, year] = value.split(".").map(Number);
-        return { day, month, year };
-    };
+    const a = format(start);
 
-    const from = parseDate(date.from);
-    const to = parseDate(date.to);
-
-    if (from.month == to.month && from.year == to.year) {
-        return `${from.day}. - ${to.day}.${String(to.month).padStart(2, "0")}.${to.year}`;
+    if (!till) {
+        return `${String(a.day).padStart(2, "0")}.${String(a.month).padStart(2, "0")}.${a.year}`;
     }
 
-    if (from.year == to.year) {
-        return `${String(from.day).padStart(2, "0")}.${String(from.month).padStart(2, "0")}. - ${String(to.day).padStart(2, "0")}.${String(to.month).padStart(2, "0")}.${to.year}`;
+    const b = format(new Date(till));
+
+    if (a.month === b.month && a.year === b.year) {
+        return `${a.day}. - ${String(b.day).padStart(2, "0")}.${String(b.month).padStart(2, "0")}.${b.year}`;
     }
 
-    return `${date.from} - ${date.to}`;
+    if (a.year === b.year) {
+        return `${String(a.day).padStart(2, "0")}.${String(a.month).padStart(2, "0")}. - ${String(b.day).padStart(2, "0")}.${String(b.month).padStart(2, "0")}.${b.year}`;
+    }
+
+    return `${String(a.day).padStart(2, "0")}.${String(a.month).padStart(2, "0")}.${a.year} - ${String(b.day).padStart(2, "0")}.${String(b.month).padStart(2, "0")}.${b.year}`;
 }
 
-export function formatTime(time: Post["time"]) {
-    if (time.type === "single") return time.value;
+export function formatTime(from: string, till?: string | null) {
+    const format = (value: string) => {
+        const date = new Date(value);
+        return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+    };
 
-    return `${time.from} – ${time.to}`;
+    if (!till) return format(from);
+
+    return `${format(from)} – ${format(till)}`;
 }

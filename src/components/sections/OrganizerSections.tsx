@@ -1,10 +1,16 @@
 
-import { useEffect, useState, useRef } from "react";
-import type { Sections } from "@/testdata/organizer";
+import { useEffect, useState, useRef, useMemo } from "react";
+import type { LayoutObject } from "@/lib/initiatives";
 import EventCard from "@/components/events/EventCard";
 import PageContent from "@/components/shared/PageContent";
 import TextField from "../shared/TextField";
 import EditableImage from "../shared/EditableImage";
+import {
+    sectionTestData,
+    type Sections
+} from "@/testdata/organizer";
+import type { CombinedSectionItem } from "@/testdata/organizer";
+import { Event } from "@/lib/events"; 
 
 type OrganizerSectionProps = {
     section: Sections;
@@ -12,24 +18,41 @@ type OrganizerSectionProps = {
     onUpdateData?: (
         sectionIndex: number,
         field: keyof Sections["data"],
-        valueIndex: number,
-        value: string,
-        operation?: "update" | "add" | "remove"
+        value: string | Event | CombinedSectionItem[] | undefined
     ) => void;
-    onChangeLayoutVariant?: (sectionIndex: number, layoutVariant: number) => void;
+    onChangeLayoutVariant?: (
+        sectionIndex: number,
+        layoutVariant: number
+    ) => void;
     backgroundColor: string;
     accentColor: string;
     textColor: string;
     variant?: "default" | "edit";
 };
 
-type SectionLayoutImage = {
-    src: string;
-    width?: number;
-    height?: number;
-    blurWidth?: number;
-    blurHeight?: number;
-    blurDataURL?: string;
+const imageSizeCache = new Map<
+    string,
+    { width: number; height: number }
+>();
+
+const getImageSize = (src: string): Promise<{ width: number; height: number }> => {
+    const cached = imageSizeCache.get(src);
+    if (cached) return Promise.resolve(cached);
+
+    return new Promise(resolve => {
+        const img = new Image();
+
+        const finish = (width: number, height: number) => {
+            const size = { width, height };
+            imageSizeCache.set(src, size);
+            resolve(size);
+        };
+
+        img.onload = () => finish(img.naturalWidth, img.naturalHeight);
+        img.onerror = () => finish(4, 3);
+
+        img.src = src;
+    });
 };
 
 export default function OrganizerSection({
@@ -42,7 +65,8 @@ export default function OrganizerSection({
     textColor,
     variant = "default"
 }: OrganizerSectionProps) {
-    const { title, text, image, events } = section.data;
+    const { title, text, image, events, combined = [] } = section.data;
+    const isGalleryLayout = section.layout_variant === 1;
 
     const sectionLayoutImages = [
         "0_Text.webp",
@@ -62,103 +86,189 @@ export default function OrganizerSection({
             src: `/sectionLayouts/${filename}`,
         };
     });
-        
-    const updateField = (
-        field: keyof Sections["data"],
-        valueIndex: number,
-        value: string,
-        operation: "update" | "add" | "remove" = "update"
-    ) => {
+
+    type SectionField = keyof Sections["data"];
+    type SectionValue = Sections["data"][SectionField];
+
+    const updateField = (field: SectionField, value: SectionValue) => {
         if (sectionIndex === undefined || !onUpdateData) return;
 
-        onUpdateData(sectionIndex, field, valueIndex, value, operation);
+        onUpdateData(sectionIndex, field, value);
     };
 
+    // Text is now a single string, so update it as a whole.
     const updateFieldLines = (
-        field: keyof Sections["data"],
-        value: string,
-        separator: string = "\n"
+        field: "title" | "text",
+        value: string
     ) => {
-        value.split(separator).forEach((line, index) => {
-            updateField(field, index, line);
-        });
+        updateField(field, value);
     };
 
+    const isDefault = variant === "default";
+
+    // Keep track of where each gallery image is stored.
+    // The standalone image comes first, followed by images in combined.
+    const galleryImages = useMemo(() => {
+        return [
+            ...(image
+                ? [{ src: image, source: "image" as const }]
+                : []),
+
+            ...combined.flatMap((item, combinedIndex) =>
+                item.type === "image"
+                    ? [{
+                        src: item.value,
+                        source: "combined" as const,
+                        combinedIndex,
+                    }]
+                    : []
+            ),
+        ];
+    }, [image, combined]);
+
+    // Add, update, or remove gallery images while preserving other combined items.
     const handleImageChange = (
         files: File[],
         index = 0,
         operation: "update" | "add" = "update"
     ) => {
+        const nextCombined = [...combined];
+        let nextImage = image;
+
         files.forEach((file, fileIndex) => {
             const newImage = URL.createObjectURL(file);
 
             if (operation === "add") {
-                updateField("image", 0, newImage, "add");
-            } else {
-                updateField("image", index + fileIndex, newImage);
+                nextCombined.push({
+                    type: "image",
+                    value: newImage,
+                });
+                return;
             }
+
+            const galleryItem = galleryImages[index + fileIndex];
+
+            // If the main image was removed, its slot is still the main image.
+            if (
+                galleryItem?.source === "image" ||
+                (!galleryItem && index + fileIndex === 0 && !nextImage)
+            ) {
+                nextImage = newImage;
+                return;
+            }
+
+            if (galleryItem?.source === "combined") {
+                nextCombined[galleryItem.combinedIndex!] = {
+                    type: "image",
+                    value: newImage,
+                };
+                return;
+            }
+
+            nextCombined.push({
+                type: "image",
+                value: newImage,
+            });
         });
+
+        if (nextImage !== image) {
+            updateField("image", nextImage);
+        }
+
+        if (nextCombined.length !== combined.length ||
+            nextCombined.some((item, i) => item !== combined[i])) {
+            updateField("combined", nextCombined);
+        }
     };
 
-    const removeItem = (field: keyof Sections["data"], index: number) => {
-        updateField(field, index, "", "remove");
+    // Remove a gallery image by its visible gallery index.
+    const removeGalleryImage = (index: number) => {
+        const galleryItem = galleryImages[index];
+
+        if (!galleryItem) return;
+
+        if (galleryItem.source === "image") {
+            updateField("image", undefined);
+            return;
+        }
+
+        const nextCombined = combined.filter(
+            (_, combinedIndex) => combinedIndex !== galleryItem.combinedIndex
+        );
+
+        updateField("combined", nextCombined);
     };
 
-    const isDefault = variant === "default";
+    // Remove a standalone field or a specific item from combined.
+    const removeItem = (field: SectionField, index = 0) => {
+        if (field === "image") {
+            removeGalleryImage(index);
+            return;
+        }
+
+        if (field === "combined") {
+            updateField(
+                "combined",
+                combined.filter((_, combinedIndex) => combinedIndex !== index)
+            );
+            return;
+        }
+
+        updateField(field, undefined);
+    };
 
     const [rows, setRows] = useState<
         { src: string; index: number; width: number; height: number }[][]
     >([]);
+
     const galleryRef = useRef<HTMLDivElement>(null);
     const [galleryWidth, setGalleryWidth] = useState(900);
+
     useEffect(() => {
+        if (!isGalleryLayout) return;
         const element = galleryRef.current;
         if (!element) return;
 
-        const observer = new ResizeObserver(([entry]) => {
-            setGalleryWidth(entry.contentRect.width);
+        const observer = new ResizeObserver(entries => {
+            const width = entries[0]?.contentRect.width ?? 0;
+
+            setGalleryWidth(previous =>
+                Math.abs(previous - width) > 1 ? width : previous
+            );
         });
 
         observer.observe(element);
 
         return () => observer.disconnect();
-    }, []);
+    }, [isGalleryLayout]);
 
     useEffect(() => {
+        if (!isGalleryLayout) return;
+
+        if (galleryWidth <= 0 || galleryImages.length === 0) {
+            setRows(prev => prev.length === 0 ? prev : []);
+            return;
+        }
+
         let cancelled = false;
 
         const createRows = async () => {
             const gap = 8;
-            const targetWidth = galleryWidth;
-            const minImageWidth = 140;
             const maxImageWidth = 300;
             const targetHeight = 180;
 
+            const minImageWidth = Math.min(140, galleryWidth);
+
             const items = await Promise.all(
-                (image ?? []).map(
-                    (src, index) =>
-                        new Promise<{
-                            src: string;
-                            index: number;
-                            aspectRatio: number;
-                        }>((resolve) => {
-                            const img = new Image();
+                galleryImages.map(async ({ src }, index) => {
+                    const size = await getImageSize(src);
 
-                            img.onload = () => resolve({
-                                src,
-                                index,
-                                aspectRatio: img.naturalWidth / img.naturalHeight,
-                            });
-
-                            img.onerror = () => resolve({
-                                src,
-                                index,
-                                aspectRatio: 4 / 3,
-                            });
-
-                            img.src = src;
-                        })
-                )
+                    return {
+                        src,
+                        index,
+                        aspectRatio: size.width / size.height,
+                    };
+                })
             );
 
             if (cancelled) return;
@@ -166,72 +276,83 @@ export default function OrganizerSection({
             const newRows: typeof rows = [];
             let currentRow: typeof rows[number] = [];
 
-            const getWidth = (aspectRatio: number, height: number) =>
+            const getWidth = (ratio: number) =>
                 Math.min(
                     maxImageWidth,
-                    Math.max(minImageWidth, height * aspectRatio)
+                    Math.max(minImageWidth, targetHeight * ratio),
+                    galleryWidth
                 );
 
-            const finishRow = (row: typeof rows[number]) => {
-                if (!row.length) return;
+            const finishRow = (isLastRow = false) => {
+                if (!currentRow.length) return;
 
-                const availableWidth = targetWidth - gap * (row.length - 1);
+                const availableWidth =
+                    galleryWidth - gap * (currentRow.length - 1);
 
-                // Find a common height that fits the row as closely as possible.
-                let height = availableWidth /
-                    row.reduce((sum, item) => sum + item.width / item.height, 0);
+                const totalRatio = currentRow.reduce(
+                    (sum, item) => sum + item.width / item.height,
+                    0
+                );
+
+                let height = availableWidth / totalRatio;
+
+                if (isLastRow) {
+                    height = Math.min(height, targetHeight);
+                }
 
                 height = Math.min(
                     height,
-                    ...row.map(item => maxImageWidth / (item.width / item.height))
+                    ...currentRow.map(item =>
+                        maxImageWidth / (item.width / item.height)
+                    )
                 );
 
-                height = Math.max(
-                    height,
-                    ...row.map(item => minImageWidth / (item.width / item.height))
-                );
+                const adjustedRow = currentRow.map(item => {
+                    const ratio = item.width / item.height;
 
-                const adjustedRow = row.map(item => {
-                    const aspectRatio = item.width / item.height;
                     const width = Math.min(
                         maxImageWidth,
-                        Math.max(minImageWidth, height * aspectRatio)
+                        availableWidth * (ratio / totalRatio),
+                        height * ratio
                     );
 
                     return {
                         ...item,
                         width,
-                        height: width / aspectRatio,
+                        height: width / ratio,
                     };
                 });
 
                 newRows.push(adjustedRow);
+                currentRow = [];
             };
 
-            items.forEach(({ src, index, aspectRatio }) => {
-                const width = getWidth(aspectRatio, targetHeight);
-                const height = width / aspectRatio;
+            for (const item of items) {
+                const width = getWidth(item.aspectRatio);
+                const height = width / item.aspectRatio;
 
-                const nextRow = [
-                    ...currentRow,
-                    { src, index, width, height },
-                ];
+                const nextRowWidth =
+                    currentRow.reduce((sum, image) => sum + image.width, 0) +
+                    width +
+                    gap * currentRow.length;
 
-                const nextWidth =
-                    nextRow.reduce((sum, item) => sum + item.width, 0) +
-                    gap * (nextRow.length - 1);
-
-                if (currentRow.length > 0 && nextWidth > targetWidth) {
-                    finishRow(currentRow);
-                    currentRow = [];
+                if (currentRow.length > 0 && nextRowWidth > galleryWidth) {
+                    finishRow();
                 }
 
-                currentRow.push({ src, index, width, height });
-            });
+                currentRow.push({
+                    src: item.src,
+                    index: item.index,
+                    width,
+                    height,
+                });
+            }
 
-            finishRow(currentRow);
+            finishRow(true);
 
-            if (!cancelled) setRows(newRows);
+            if (!cancelled) {
+                setRows(newRows);
+            }
         };
 
         createRows();
@@ -239,7 +360,7 @@ export default function OrganizerSection({
         return () => {
             cancelled = true;
         };
-    }, [image, galleryWidth]);
+    }, [isGalleryLayout, galleryWidth, galleryImages]);
 
     switch (section.layout_variant) {
         default: {
@@ -291,9 +412,13 @@ export default function OrganizerSection({
         
         // Text section
         case 0: {
-            const { title = [], text = [] } = section.data;
+            const { title = "", text = "" } = section.data;
 
-            if (variant === "default" && (!text || text.length === 0)) {
+            const paragraphs = text
+                .split(/\n\n+/)
+                .filter(paragraph => paragraph.trim().length > 0);
+
+            if (variant === "default" && !text.trim()) {
                 return null;
             }
 
@@ -301,47 +426,50 @@ export default function OrganizerSection({
                 <section
                     className="w-full py-8"
                     style={{
-                        backgroundColor: backgroundColor,
+                        backgroundColor,
                         color: textColor,
                     }}
                 >
                     <PageContent>
                         <div className="flex flex-col gap-5">
-
                             {isDefault ? (
                                 <>
-                                    {title && title.length > 0 && (
+                                    {title.trim().length > 0 && (
                                         <h2 className="!text-2xl !font-extrabold">
                                             {title}
                                         </h2>
                                     )}
 
-                                    {text?.map((paragraph, index) => (
-                                        <p key={index} className="leading-relaxed">
+                                    {paragraphs.map((paragraph, index) => (
+                                        <p
+                                            key={index}
+                                            className="leading-relaxed whitespace-pre-line"
+                                        >
                                             {paragraph}
                                         </p>
                                     ))}
                                 </>
                             ) : (
                                 <>
-                                    {(title.length > 0 ? title : [""]).map((value, index) => (
-                                        <TextField
-                                            key={`title-${index}`}
-                                            value={value}
-                                            onChange={newValue => updateField("title", index, newValue)}
-                                            backgroundColor={backgroundColor}
-                                            textColor={textColor}
-                                            placeholder="Add a title"
-                                            editable={false}
-                                            confirmChanges
-                                            multiline={false}
-                                            className="!text-2xl !font-extrabold"
-                                        />
-                                    ))}
+                                    <TextField
+                                        value={title}
+                                        onChange={newValue =>
+                                            updateField("title", newValue)
+                                        }
+                                        backgroundColor={backgroundColor}
+                                        textColor={textColor}
+                                        placeholder="Add a title"
+                                        editable={false}
+                                        confirmChanges
+                                        multiline={false}
+                                        className="!text-2xl !font-extrabold"
+                                    />
 
                                     <TextField
-                                        value={text.join("\n\n")}
-                                        onChange={newValue => updateFieldLines("text", newValue, "\n\n")}
+                                        value={text}
+                                        onChange={newValue =>
+                                            updateField("text", newValue)
+                                        }
                                         backgroundColor={backgroundColor}
                                         textColor={textColor}
                                         placeholder="Write your description"
@@ -349,7 +477,6 @@ export default function OrganizerSection({
                                     />
                                 </>
                             )}
-
                         </div>
                     </PageContent>
                 </section>
@@ -362,7 +489,7 @@ export default function OrganizerSection({
                 <section
                     className="w-full py-8"
                     style={{
-                        backgroundColor: backgroundColor,
+                        backgroundColor,
                     }}
                 >
                     <PageContent>
@@ -393,10 +520,12 @@ export default function OrganizerSection({
                                                     textColor={textColor}
                                                     className="h-full w-full"
                                                     alt={`Organizer image ${index + 1}`}
-                                                    onChange={(files) =>
+                                                    onChange={files =>
                                                         handleImageChange(files, index)
                                                     }
-                                                    onRemove={() => removeItem("image", index)}
+                                                    onRemove={() =>
+                                                        removeGalleryImage(index)
+                                                    }
                                                 />
                                             )}
                                         </div>
@@ -413,10 +542,11 @@ export default function OrganizerSection({
                                     showAddOnly
                                     multiple
                                     className="mt-3"
-                                    onChange={(files) => handleImageChange(files, 0, "add")}
+                                    onChange={files =>
+                                        handleImageChange(files, 0, "add")
+                                    }
                                 />
                             )}
-
                         </div>
                     </PageContent>
                 </section>
@@ -424,7 +554,27 @@ export default function OrganizerSection({
         }
         // 1 Event + Text
         case 2: {
-            if (!events?.length || (isDefault && !text?.length)) return null;
+            const sectionEvents = [
+                ...(events ? [events] : []),
+                ...combined
+                    .filter(
+                        (item): item is Extract<CombinedSectionItem, { type: "events" }> =>
+                            item.type === "events"
+                    )
+                    .map(item => item.value),
+            ];
+
+            const event = sectionEvents[0];
+
+            const paragraphs = (text ?? "")
+                .split(/\n\n+/)
+                .filter(paragraph => paragraph.trim().length > 0);
+
+            // Hide the section without an event in default mode.
+            // In edit mode, keep it visible so it can be initialized.
+            if (isDefault && !event) return null;
+
+            if (isDefault && !text?.trim()) return null;
 
             return (
                 <section
@@ -436,49 +586,68 @@ export default function OrganizerSection({
                 >
                     <PageContent className="mx-auto !max-w-6xl px-6 pb-8 flow-root">
                         <div className="float-left mb-4 mr-8 w-64 md:w-72 lg:w-80">
-                            {events[0] && (
-                                <EventCard post={events[0]} />
+                            {event ? (
+                                <EventCard post={event} />
+                            ) : (
+                                !isDefault && (
+                                    <div
+                                        className="flex min-h-48 items-center justify-center rounded-lg border-2 border-dashed p-6 text-center"
+                                        style={{
+                                            borderColor: textColor,
+                                            color: textColor,
+                                        }}
+                                    >
+                                        No event selected
+                                    </div>
+                                )
                             )}
                         </div>
 
                         {isDefault ? (
                             <>
-                                {title && title.length > 0 && (
-                                    <h2 className="!text-2xl !font-extrabold !mb-6">
+                                {title?.trim() && (
+                                    <h2 className="!mb-6 !text-2xl !font-extrabold">
                                         {title}
                                     </h2>
                                 )}
 
-                                <p className="space-y-6 leading-relaxed">
-                                    {text}
-                                </p>
+                                <div className="space-y-6 leading-relaxed">
+                                    {paragraphs.map((paragraph, index) => (
+                                        <p key={index}>
+                                            {paragraph}
+                                        </p>
+                                    ))}
+                                </div>
                             </>
                         ) : (
                             <div className="w-full">
-                                {title && title.length > 0 && (
-                                    <div className="mb-6 w-full">
-                                        <TextField
-                                            value={title.join("\n")}
-                                            onChange={newValue => updateFieldLines("title", newValue)}
-                                            backgroundColor={accentColor}
-                                            textColor={textColor}
-                                            editable={false}
-                                            confirmChanges={true}
-                                            multiline={false}
-                                            inline={true}
-                                            className="!text-2xl !font-extrabold"
-                                        />
-                                    </div>
-                                )}
+                                <div className="mb-6 w-full">
+                                    <TextField
+                                        value={title ?? ""}
+                                        onChange={newValue =>
+                                            updateField("title", newValue)
+                                        }
+                                        backgroundColor={accentColor}
+                                        textColor={textColor}
+                                        placeholder="Add a title"
+                                        editable={false}
+                                        confirmChanges
+                                        multiline={false}
+                                        inline
+                                        className="!text-2xl !font-extrabold"
+                                    />
+                                </div>
 
                                 <div className="w-full leading-relaxed">
                                     <TextField
-                                        value={(text ?? []).join("\n\n")}
-                                        onChange={newValue => updateFieldLines("text", newValue, "\n\n")}
+                                        value={text ?? ""}
+                                        onChange={newValue =>
+                                            updateField("text", newValue)
+                                        }
                                         backgroundColor={accentColor}
                                         textColor={textColor}
-                                        multiline={true}
-                                        inline={true}
+                                        multiline
+                                        inline
                                         placeholder="Write your description"
                                         className="w-full"
                                     />
@@ -493,21 +662,11 @@ export default function OrganizerSection({
         // Text, image
         case 3: {
             const imageClassName = "w-full h-auto rounded-sm object-contain";
-            const hasImage = typeof image?.[0] === "string" && image[0].trim().length > 0;
 
-            if (isDefault && (!hasImage || !text?.length)) return null;
+            const hasImage =
+                typeof image === "string" && image.trim().length > 0;
 
-            const handleFieldChange = (
-                field: "title" | "text",
-                newValue: string,
-                separator: string
-            ) => {
-                if (sectionIndex !== undefined && onUpdateData) {
-                    newValue.split(separator).forEach((value, index) => {
-                        onUpdateData(sectionIndex, field, index, value);
-                    });
-                }
-            };
+            if (isDefault && (!hasImage || !text?.trim())) return null;
 
             return (
                 <section
@@ -529,40 +688,35 @@ export default function OrganizerSection({
                                     : "min-[500px]:w-80 min-[900px]:w-96"
                             }`}
                         >
-                            {isDefault && hasImage ? (
-                                <img
-                                    src={image[0]}
-                                    alt="Organizer"
-                                    loading="lazy"
-                                    className={imageClassName}
-                                />
+                            {isDefault ? (
+                                hasImage && (
+                                    <img
+                                        src={image}
+                                        alt="Organizer"
+                                        loading="lazy"
+                                        className={imageClassName}
+                                    />
+                                )
                             ) : (
                                 <div className="relative group">
-                                    {isDefault ? (
-                                        image?.length ? (
-                                            <img
-                                                src={image[0]}
-                                                alt="Organizer"
-                                                loading="lazy"
-                                                className={imageClassName}
-                                            />
-                                        ) : null
-                                    ) : (
-                                        <EditableImage
-                                            image={image?.[0]}
-                                            color={accentColor}
-                                            redColor="var(--filter-exclude-x-bg)"
-                                            textColor={textColor}
-                                            className={imageClassName}
-                                            onChange={(files) => handleImageChange(files, 0)}
-                                            onRemove={() => removeItem("image", 0)}
-                                        />
-                                    )}
+                                    <EditableImage
+                                        image={image || undefined}
+                                        color={accentColor}
+                                        redColor="var(--filter-exclude-x-bg)"
+                                        textColor={textColor}
+                                        className={imageClassName}
+                                        onChange={files =>
+                                            handleImageChange(files, 0)
+                                        }
+                                        onRemove={() =>
+                                            removeItem("image", 0)
+                                        }
+                                    />
                                 </div>
                             )}
                         </div>
 
-                        {title && title.length > 0 && (
+                        {title?.trim() && (
                             isDefault ? (
                                 <h2 className="!mb-6 !text-2xl !font-extrabold [text-wrap:balance]">
                                     {title}
@@ -570,14 +724,17 @@ export default function OrganizerSection({
                             ) : (
                                 <div className="mb-6 w-full">
                                     <TextField
-                                        value={title.join("\n")}
-                                        onChange={newValue => updateFieldLines("title", newValue, "\n")}
+                                        value={title}
+                                        onChange={newValue =>
+                                            updateField("title", newValue)
+                                        }
                                         backgroundColor={backgroundColor}
                                         textColor={textColor}
+                                        placeholder="Add a title"
                                         editable={false}
-                                        confirmChanges={true}
+                                        confirmChanges
                                         multiline={false}
-                                        inline={true}
+                                        inline
                                         className="!text-2xl !font-extrabold"
                                     />
                                 </div>
@@ -585,18 +742,25 @@ export default function OrganizerSection({
                         )}
 
                         {isDefault ? (
-                            <p className="leading-relaxed">
-                                {text}
-                            </p>
+                            <div className="space-y-6 leading-relaxed">
+                                {(text ?? "")
+                                    .split(/\n\n+/)
+                                    .filter(paragraph => paragraph.trim().length > 0)
+                                    .map((paragraph, index) => (
+                                        <p key={index}>{paragraph}</p>
+                                    ))}
+                            </div>
                         ) : (
                             <div className="w-full leading-relaxed">
                                 <TextField
-                                    value={(text ?? []).join("\n\n")}
-                                    onChange={newValue => updateFieldLines("text", newValue, "\n\n")}
+                                    value={text ?? ""}
+                                    onChange={newValue =>
+                                        updateField("text", newValue)
+                                    }
                                     backgroundColor={backgroundColor}
                                     textColor={textColor}
-                                    multiline={true}
-                                    inline={true}
+                                    multiline
+                                    inline
                                     placeholder="Write your description"
                                     className="w-full"
                                 />
@@ -609,10 +773,38 @@ export default function OrganizerSection({
         
         // Our Team
         case 4: {
-            const hasImage =
-                typeof image?.[0] === "string" && image[0].trim().length > 0;
+            // Each paragraph belongs to the corresponding team member.
+            const teamTexts = (text ?? "").split("\n\n");
 
-            if (isDefault && (!image?.length || !text?.length)) return null;
+            // Images include the standalone image and combined image items.
+            const teamImages = galleryImages;
+
+            const hasImages = teamImages.length > 0;
+            const hasText = teamTexts.some(value => value.trim().length > 0);
+
+            if (isDefault && (!hasImages || !hasText)) return null;
+
+            // Update one person's text while preserving the other entries.
+            const updateTeamText = (index: number, value: string) => {
+                const nextTexts = [...teamTexts];
+
+                nextTexts[index] = value.replace(/\r?\n/g, "|");
+
+                updateField("text", nextTexts.join("\n\n"));
+            };
+
+            // Remove a person and their corresponding text.
+            const removeTeamMember = (index: number) => {
+                removeGalleryImage(index);
+
+                const nextTexts = [...teamTexts];
+                nextTexts.splice(index, 1);
+
+                updateField(
+                    "text",
+                    nextTexts.join("\n\n")
+                );
+            };
 
             return (
                 <section
@@ -623,93 +815,94 @@ export default function OrganizerSection({
                     }}
                 >
                     <PageContent>
-                        {isDefault && hasImage && text?.length ? (
+                        {isDefault ? (
                             <>
-                                {title && title.length > 0 && (
+                                {title?.trim() && (
                                     <h2 className="!mb-6 !text-2xl !font-extrabold">
                                         {title}
                                     </h2>
                                 )}
 
                                 <div className="flex flex-row flex-wrap justify-center gap-8">
-                                    {image.map((img, index) => (
+                                    {teamImages.map(({ src }, index) => (
                                         <div
-                                            key={index}
+                                            key={`${src}-${index}`}
                                             className="flex min-w-25 flex-col items-center justify-start gap-2"
                                         >
                                             <img
-                                                src={img}
-                                                alt={`Image ${index + 1}`}
+                                                src={src}
+                                                alt={`Team member ${index + 1}`}
                                                 loading="lazy"
                                                 className="h-48 w-48 shrink-0 rounded-lg object-cover"
                                             />
 
-                                            {text[index]?.split("|").map((line, i) => (
-                                                <p
-                                                    key={i}
-                                                    className="w-full text-center leading-relaxed"
-                                                >
-                                                    {line}
-                                                </p>
-                                            ))}
+                                            {(teamTexts[index] ?? "")
+                                                .split("|")
+                                                .map((line, lineIndex) => (
+                                                    <p
+                                                        key={lineIndex}
+                                                        className="w-full text-center leading-relaxed"
+                                                    >
+                                                        {line}
+                                                    </p>
+                                                ))}
                                         </div>
                                     ))}
                                 </div>
                             </>
                         ) : (
                             <>
-                                {title && title.length > 0 && (
+                                {title?.trim() && (
                                     <div className="mb-6 !text-2xl !font-extrabold">
                                         <TextField
-                                            value={title.join("\n")}
-                                            onChange={value => updateFieldLines("title", value, "\n")}
+                                            value={title}
+                                            onChange={value =>
+                                                updateField("title", value)
+                                            }
                                             backgroundColor={backgroundColor}
                                             textColor={textColor}
                                             editable={false}
-                                            confirmChanges={true}
+                                            confirmChanges
                                             multiline={false}
                                         />
                                     </div>
                                 )}
 
                                 <div className="flex flex-row flex-wrap justify-center gap-8">
-                                    {(image ?? []).map((img, index) => (
+                                    {teamImages.map(({ src }, index) => (
                                         <div
-                                            key={index}
+                                            key={`${src}-${index}`}
                                             className="flex min-w-25 flex-col items-center justify-start gap-2"
                                         >
                                             <EditableImage
-                                                image={img}
+                                                image={src}
                                                 color={accentColor}
                                                 redColor="var(--filter-exclude-x-bg)"
                                                 textColor={textColor}
                                                 className="h-48 w-48"
-                                                alt={`Image ${index + 1}`}
-                                                onChange={(files) =>
+                                                alt={`Team member ${index + 1}`}
+                                                onChange={files =>
                                                     handleImageChange(files, index)
                                                 }
-                                                onRemove={() => {
-                                                    removeItem("image", index);
-                                                    removeItem("text", index);
-                                                }}
+                                                onRemove={() =>
+                                                    removeTeamMember(index)
+                                                }
                                             />
 
                                             <div className="w-full">
                                                 <TextField
-                                                    value={(text?.[index] ?? "").split("|").join("\n")}
-                                                    onChange={(value) =>
-                                                        updateField(
-                                                            "text",
-                                                            index,
-                                                            value.replace(/\r?\n/g, "|")
-                                                        )
+                                                    value={(teamTexts[index] ?? "")
+                                                        .split("|")
+                                                        .join("\n")}
+                                                    onChange={value =>
+                                                        updateTeamText(index, value)
                                                     }
                                                     backgroundColor={backgroundColor}
                                                     textColor={textColor}
-                                                    editable={true}
-                                                    confirmChanges={true}
-                                                    multiline={true}
-                                                    inline={true}
+                                                    editable
+                                                    confirmChanges
+                                                    multiline
+                                                    inline
                                                     placeholder="Enter name..."
                                                     className="text-center"
                                                 />
@@ -717,7 +910,7 @@ export default function OrganizerSection({
                                         </div>
                                     ))}
 
-                                    {/* Add another image + text combination */}
+                                    {/* Add another team member */}
                                     <EditableImage
                                         color={accentColor}
                                         redColor="var(--filter-exclude-x-bg)"
@@ -725,7 +918,7 @@ export default function OrganizerSection({
                                         showAddOnly
                                         multiple
                                         className="h-20 w-48 mb-8"
-                                        onChange={(files) =>
+                                        onChange={files =>
                                             handleImageChange(files, 0, "add")
                                         }
                                         placeholder="Add person"
@@ -737,10 +930,10 @@ export default function OrganizerSection({
                 </section>
             );
         }
-        //Image with description
+        // Image with description
         case 5: {
             const hasImage =
-                typeof image?.[0] === "string" && image[0].trim().length > 0;
+                typeof image === "string" && image.trim().length > 0;
 
             if (isDefault && !hasImage) return null;
 
@@ -758,7 +951,7 @@ export default function OrganizerSection({
                                 {isDefault ? (
                                     hasImage ? (
                                         <img
-                                            src={image[0]}
+                                            src={image}
                                             alt="Organizer"
                                             loading="lazy"
                                             className="h-auto max-h-[280px] w-full rounded-lg object-cover sm:h-full sm:max-h-none sm:min-h-[280px]"
@@ -766,28 +959,37 @@ export default function OrganizerSection({
                                     ) : null
                                 ) : (
                                     <EditableImage
-                                        image={hasImage ? image[0] : undefined}
+                                        image={hasImage ? image : undefined}
                                         color={accentColor}
                                         redColor="var(--filter-exclude-x-bg)"
                                         textColor={textColor}
                                         className="min-h-[280px] w-full"
-                                        onChange={(files) => handleImageChange(files, 0, hasImage ? "update" : "add")}
+                                        onChange={files =>
+                                            handleImageChange(
+                                                files,
+                                                0,
+                                                hasImage ? "update" : "update"
+                                            )
+                                        }
+                                        onRemove={() => removeItem("image")}
                                     />
                                 )}
                             </div>
 
                             <div className="flex min-w-0 flex-1 flex-col self-stretch">
                                 {isDefault ? (
-                                    title && title.length > 0 && (
+                                    title?.trim() && (
                                         <h2 className="!mb-3 break-normal hyphens-auto text-lg sm:!mb-6 md:text-2xl">
                                             {title}
                                         </h2>
                                     )
                                 ) : (
-                                    <div className="mb-3 sm:mb-6 text-lg md:text-2xl">
+                                    <div className="mb-3 text-lg sm:mb-6 md:text-2xl">
                                         <TextField
-                                            value={(title ?? []).join("\n")}
-                                            onChange={newValue => updateFieldLines("title", newValue, "\n")}
+                                            value={title ?? ""}
+                                            onChange={newValue =>
+                                                updateField("title", newValue)
+                                            }
                                             backgroundColor={backgroundColor}
                                             textColor={textColor}
                                             placeholder="Add a title"
@@ -801,16 +1003,23 @@ export default function OrganizerSection({
                                 )}
 
                                 {isDefault ? (
-                                    text && text.length > 0 && (
-                                        <p className="!mt-auto leading-relaxed !text-xs sm:!text-sm">
-                                            {text}
-                                        </p>
+                                    text?.trim() && (
+                                        <div className="!mt-auto space-y-3 leading-relaxed !text-xs sm:!text-sm">
+                                            {text
+                                                .split(/\n\n+/)
+                                                .filter(paragraph => paragraph.trim())
+                                                .map((paragraph, index) => (
+                                                    <p key={index}>{paragraph}</p>
+                                                ))}
+                                        </div>
                                     )
                                 ) : (
                                     <div className="!mt-auto !text-xs sm:!text-sm">
                                         <TextField
-                                            value={(text ?? []).join("\n\n")}
-                                            onChange={value => updateFieldLines("text", value, "\n\n")}
+                                            value={text ?? ""}
+                                            onChange={value =>
+                                                updateField("text", value)
+                                            }
                                             backgroundColor={backgroundColor}
                                             textColor={textColor}
                                             multiline
@@ -827,20 +1036,64 @@ export default function OrganizerSection({
             );
         }
 
-        //Call to action: (Title) + Text = ButtonText|Buttonlink + (Image[0]-left imgage Image[1]-right image)
+        // Call to action: Title + ButtonText|ButtonLink + left/right images
         case 6: {
-            if (isDefault && !text?.length) return null;
+            const [label = "", url = ""] = (text ?? "|").split("|");
 
-            const [label = "", url = ""] = (text?.[0] ?? "|").split("|");
-            const clearImageSlot = (index: number) => {
-                updateField("image", index, "");
+            const getImageSlot = (slot: number) =>
+                combined.filter(item => item.type === "image")[slot]?.value || undefined;
+
+            const clearImageSlot = (slot: number) => {
+                const imageIndices = combined
+                    .map((item, index) => ({ item, index }))
+                    .filter(({ item }) => item.type === "image");
+
+                const target = imageIndices[slot];
+                if (!target) return;
+
+                const updated = [...combined];
+
+                updated[target.index] = {
+                    type: "image",
+                    value: "",
+                };
+
+                updateField("combined", updated);
             };
-            const handleImageSlotChange = (files: File[], index: number) => {
+
+            const handleImageSlotChange = (files: File[], slot: number) => {
                 const file = files[0];
                 if (!file) return;
 
-                updateField("image", index, URL.createObjectURL(file));
+                const imageUrl = URL.createObjectURL(file);
+
+                const imageIndices = combined
+                    .map((item, index) => ({ item, index }))
+                    .filter(({ item }) => item.type === "image");
+
+                const target = imageIndices[slot];
+
+                const updated = [...combined];
+
+                if (target) {
+                    updated[target.index] = {
+                        type: "image",
+                        value: imageUrl,
+                    };
+                } else {
+                    updated.push({
+                        type: "image",
+                        value: imageUrl,
+                    });
+                }
+
+                updateField("combined", updated);
             };
+
+            const leftImage = getImageSlot(0);
+            const rightImage = getImageSlot(1);
+
+            if (isDefault && !text?.trim()) return null;
 
             return (
                 <section
@@ -850,29 +1103,34 @@ export default function OrganizerSection({
                         color: textColor,
                     }}
                 >
-                    <div className={`flex w-full items-stretch justify-between sm:gap-4 ${
-                        isDefault ? "" : "px-12 sm:px-16 md:px-18 lg:px-22"
-                    }`}>
-                        
+                    <div
+                        className={`flex w-full items-stretch justify-between sm:gap-4 ${
+                            isDefault ? "" : "px-12 sm:px-16 md:px-18 lg:px-22"
+                        }`}
+                    >
                         {/* Left image */}
-                        {(isDefault ? image?.[0] : true) && (
+                        {(isDefault ? leftImage : true) && (
                             <div className="flex min-w-0 flex-1 items-center justify-start">
                                 {isDefault ? (
-                                    <img
-                                        src={image?.[0] ?? ""}
-                                        alt="Organizer"
-                                        loading="lazy"
-                                        className="h-full max-h-[320px] w-full object-cover object-center"
-                                    />
+                                    leftImage && (
+                                        <img
+                                            src={leftImage}
+                                            alt="Organizer"
+                                            loading="lazy"
+                                            className="h-full max-h-[320px] w-full object-cover object-center"
+                                        />
+                                    )
                                 ) : (
                                     <EditableImage
-                                        image={image?.[0]}
+                                        image={leftImage}
                                         color={textColor}
                                         redColor="var(--filter-exclude-x-bg)"
                                         textColor={textColor}
                                         className="h-full w-full"
                                         alt="Organizer"
-                                        onChange={(files) => handleImageSlotChange(files, 0)}
+                                        onChange={files =>
+                                            handleImageSlotChange(files, 0)
+                                        }
                                         onRemove={() => clearImageSlot(0)}
                                     />
                                 )}
@@ -881,7 +1139,7 @@ export default function OrganizerSection({
 
                         <PageContent className="mx-0 flex w-0 min-w-0 flex-[2_1_0%] flex-col items-center justify-center gap-4 overflow-hidden px-0 pt-6 pb-8 text-center md:gap-8">
                             {isDefault ? (
-                                title && title.length > 0 && (
+                                title?.trim() && (
                                     <h2 className="!mb-6 !text-2xl !font-extrabold md:!text-4xl lg:!text-5xl">
                                         {title}
                                     </h2>
@@ -889,15 +1147,17 @@ export default function OrganizerSection({
                             ) : (
                                 <div className="mb-6 w-full">
                                     <TextField
-                                        value={(title ?? []).join("\n")}
-                                        onChange={newValue => updateFieldLines("title", newValue, "\n")}
+                                        value={title ?? ""}
+                                        onChange={newValue =>
+                                            updateField("title", newValue)
+                                        }
                                         backgroundColor={backgroundColor}
                                         textColor={textColor}
                                         placeholder="Add Title here"
                                         editable={false}
-                                        confirmChanges={true}
+                                        confirmChanges
                                         multiline={false}
-                                        inline={true}
+                                        inline
                                         className="!text-lg !font-extrabold sm:!text-xl md:!text-3xl lg:!text-5xl"
                                     />
                                 </div>
@@ -928,7 +1188,7 @@ export default function OrganizerSection({
                                         <TextField
                                             value={label}
                                             onChange={value =>
-                                                updateField("text", 0, `${value}|${url}`)
+                                                updateField("text", `${value}|${url}`)
                                             }
                                             backgroundColor={textColor}
                                             textColor={accentColor}
@@ -942,59 +1202,63 @@ export default function OrganizerSection({
                                     <TextField
                                         value={url}
                                         onChange={value =>
-                                            updateField("text", 0, `${label}|${value}`)
+                                            updateField("text", `${label}|${value}`)
                                         }
                                         backgroundColor={accentColor}
                                         textColor={`color-mix(in srgb, ${textColor} 80%, transparent)`}
                                         placeholder="Button URL"
-                                        editable={true}
-                                        className="!text-xs md:!text-sm text-center "
+                                        editable
+                                        className="!text-xs md:!text-sm text-center"
                                     />
                                 </div>
                             )}
                         </PageContent>
 
                         {/* Right image */}
-                        {(isDefault ? image?.[1] : true) && (
+                        {(isDefault ? rightImage : true) && (
                             <div className="flex min-w-0 flex-1 items-center justify-end">
                                 {isDefault ? (
-                                    <img
-                                        src={image?.[1] ?? ""}
-                                        alt="Organizer"
-                                        loading="lazy"
-                                        className="h-full max-h-[320px] w-full object-cover object-center"
-                                    />
+                                    rightImage && (
+                                        <img
+                                            src={rightImage}
+                                            alt="Organizer"
+                                            loading="lazy"
+                                            className="h-full max-h-[320px] w-full object-cover object-center"
+                                        />
+                                    )
                                 ) : (
                                     <EditableImage
-                                        image={image?.[1]}
+                                        image={rightImage}
                                         color={textColor}
                                         redColor="var(--filter-exclude-x-bg)"
                                         textColor={textColor}
                                         className="h-full w-full"
                                         alt="Organizer"
-                                        onChange={(files) =>
-                                            handleImageChange(
-                                                files,
-                                                1,
-                                                image?.[1] ? "update" : "add"
-                                            )
+                                        onChange={files =>
+                                            handleImageSlotChange(files, 1)
                                         }
-                                        onRemove={() => removeItem("image", 1)}
+                                        onRemove={() => clearImageSlot(1)}
                                     />
                                 )}
                             </div>
                         )}
-
                     </div>
                 </section>
             );
         }
 
-        //Call to action on image: Image + Title(?) + Text = ButtonText|Buttonlink
+        // Call to action on image: Image + Title(?) + Text = ButtonText|ButtonLink
         case 7: {
-            if (isDefault && (!text?.length || !image?.length)) return null;
+            if (isDefault && (!text?.trim() || !image?.trim())) return null;
 
-            const [label = "", url = ""] = (text?.[0] ?? "|").split("|");
+            const [label = "", url = ""] = (text ?? "|").split("|");
+
+            const handleBackgroundImageChange = (files: File[]) => {
+                const file = files[0];
+                if (!file) return;
+
+                updateField("image", URL.createObjectURL(file));
+            };
 
             return (
                 <div
@@ -1002,9 +1266,9 @@ export default function OrganizerSection({
                     className="pb-16"
                 >
                     <div className="relative isolate w-full">
-                        {image?.[0] ? (
+                        {image?.trim() ? (
                             <img
-                                src={image[0]}
+                                src={image}
                                 alt="Organizer"
                                 className="pointer-events-none block h-auto max-h-[40vh] min-h-[110px] w-full object-cover object-center"
                             />
@@ -1016,18 +1280,20 @@ export default function OrganizerSection({
                         )}
 
                         <PageContent className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-6 px-8 pb-8 pt-8 text-center">
-
                             {isDefault ? (
-                                title && title.length > 0 && (
-                                    <h2 className="!mb-0 !text-2xl !font-extrabold md:!text-4xl lg:!text-5xl" style={{ color: textColor }}>
+                                title?.trim() && (
+                                    <h2
+                                        className="!mb-0 !text-2xl !font-extrabold md:!text-4xl lg:!text-5xl"
+                                        style={{ color: textColor }}
+                                    >
                                         {title}
                                     </h2>
                                 )
                             ) : (
                                 <div className="flex w-full items-center justify-center text-center">
                                     <TextField
-                                        value={(title ?? []).join("\n")}
-                                        onChange={value => updateFieldLines("title", value, "\n")}
+                                        value={title ?? ""}
+                                        onChange={value => updateField("title", value)}
                                         backgroundColor={backgroundColor}
                                         textColor={textColor}
                                         placeholder="Add Title here"
@@ -1063,7 +1329,9 @@ export default function OrganizerSection({
                                     >
                                         <TextField
                                             value={label}
-                                            onChange={value => updateField("text", 0, `${value}|${url}`)}
+                                            onChange={value =>
+                                                updateField("text", `${value}|${url}`)
+                                            }
                                             backgroundColor={textColor}
                                             textColor={accentColor}
                                             placeholder="Button label"
@@ -1075,29 +1343,31 @@ export default function OrganizerSection({
 
                                     <TextField
                                         value={url}
-                                        onChange={value => updateField("text", 0, `${label}|${value}`)}
+                                        onChange={value =>
+                                            updateField("text", `${label}|${value}`)
+                                        }
                                         backgroundColor={`color-mix(in srgb, ${backgroundColor} 30%, transparent)`}
                                         textColor={`color-mix(in srgb, ${textColor} 80%, transparent)`}
                                         placeholder="Button URL"
-                                        editable={true}
+                                        editable
                                         className="!text-xs md:!text-sm text-center"
                                     />
                                 </div>
                             )}
-
                         </PageContent>
-                        
                     </div>
+
                     <PageContent>
                         {!isDefault && (
                             <div className="w-full">
                                 <EditableImage
+                                    image={image}
                                     color={accentColor}
                                     redColor="var(--filter-exclude-x-bg)"
                                     textColor={textColor}
                                     showAddOnly
                                     className="!min-h-0 w-48"
-                                    onChange={(files) => handleImageChange(files, 0, image?.[0] ? "update" : "add")}
+                                    onChange={handleBackgroundImageChange}
                                     placeholder="Change Background"
                                 />
                             </div>

@@ -2,8 +2,9 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState, useRef, useLayoutEffect } from "react";
-import { organizerTestData } from "@/testdata/organizer";
+import { useEffect, useState, useRef, useLayoutEffect, useCallback} from "react";
+import { Organizer, UpdateOrganizerRequest} from "@/lib/initiatives";
+import { Event } from "@/lib/events"; 
 import EventCard from "@/components/events/EventCard";
 import { HeaderConfigPublisher } from "@/components/header/HeaderContext";
 import OrganizerSection from "@/components/sections/OrganizerSections";
@@ -12,16 +13,59 @@ import PageContent from "@/components/shared/PageContent";
 import { headerConfig } from "../page";
 import TextField from "@/components/shared/TextField";
 import SortableList from "@/components/shared/SortableList";
-import type { Sections } from "@/testdata/organizer"; 
+import OrganizerColorPicker from "@/components/shared/ColorPicker";
+import EditableImage from "@/components/shared/EditableImage";
+// import type { Sections } from "@/testdata/organizer";
+import {
+    sectionTestData,
+    type Sections,
+    type CombinedSectionItem,
+} from "@/testdata/organizer";
 
-type User = {
-    id: string;
-    email: string;
-};
+function useFilePreview(file: File | null, fallback: string) {
+    const [preview, setPreview] = useState(fallback);
+
+    useEffect(() => {
+        if (!file) {
+            setPreview(fallback);
+            return;
+        }
+
+        const url = URL.createObjectURL(file);
+        setPreview(url);
+
+        return () => {
+            URL.revokeObjectURL(url);
+        };
+    }, [file, fallback]);
+
+    return preview;
+}
+
+function fileToBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+
+        reader.onload = () => {
+            if (typeof reader.result === "string") {
+                resolve(reader.result);
+            } else {
+                reject(new Error("Failed to convert image"));
+            }
+        };
+
+        reader.onerror = () => reject(new Error("Failed to read image"));
+        reader.readAsDataURL(file);
+    });
+}
 
 export default function EditOrganizerPage() {
     const { slug } = useParams<{ slug: string }>();
     const router = useRouter();
+
+    // Scroll restoration
+
+    const scrollPosition = useRef(0);
 
     useLayoutEffect(() => {
         window.history.scrollRestoration = "manual";
@@ -32,99 +76,242 @@ export default function EditOrganizerPage() {
             behavior: "instant",
         });
 
+        scrollPosition.current = window.scrollY;
+
         return () => {
             window.history.scrollRestoration = "auto";
         };
     }, []);
 
-    const scrollPosition = useRef(0);
+    // State
 
-    useLayoutEffect(() => {
-        scrollPosition.current = window.scrollY;
-    }, []);
+    const [organizer, setOrganizer] = useState<Organizer | null>(null);
+    const [loadingOrganizer, setLoadingOrganizer] = useState(true);
+
+    const [ownedInitiatives, setOwnedInitiatives] = useState<Organizer[]>([]);
+    const [loadingOwnership, setLoadingOwnership] = useState(true);
+
+    const [events, setEvents] = useState<Event[]>([]);
+
+    const [isSaving, setIsSaving] = useState(false);
+    const [saveError, setSaveError] = useState<string | null>(null);
+
+    // Editing state
+
+    const [editedName, setEditedName] = useState("");
+
+    const [description, setDescription] = useState("");
+    const [sections, setSections] = useState<Sections[]>(sectionTestData); //TESTDATA not connected to DB to connect use useState<Organizer["sections"]>([]);
+
+    const [editedBanner, setEditedBanner] = useState<File | null>(null);
+    const [editedPicture, setEditedPicture] = useState<File | null>(null);
+
+    const [removeBanner, setRemoveBanner] = useState(false);
+    const [removePicture, setRemovePicture] = useState(false);
+
+    const bannerPreview = useFilePreview(editedBanner, organizer?.banner ?? "");
+    const picturePreview = useFilePreview(editedPicture, organizer?.picture ?? "");
+
+
+    // Fetch organizer
 
     useEffect(() => {
-        window.history.scrollRestoration = "manual";
+        let cancelled = false;
+
+        const fetchOrganizer = async () => {
+            setLoadingOrganizer(true);
+
+            try {
+                const response = await fetch(`/api/site-accounts/${slug}`, {
+                    cache: "no-store",
+                });
+
+                if (!response.ok) {
+                    const errorText = await response.text();
+
+                    console.error(
+                        "Organizer API error:",
+                        response.status,
+                        errorText
+                    );
+
+                    throw new Error(
+                        `Failed to load organizer: ${response.status}`
+                    );
+                }
+
+                const data: Organizer = await response.json();
+
+                if (!cancelled) {
+                    setOrganizer(data);
+                }
+            } catch (error) {
+                console.error("Error fetching organizer:", error);
+
+                if (!cancelled) {
+                    setOrganizer(null);
+                }
+            } finally {
+                if (!cancelled) {
+                    setLoadingOrganizer(false);
+                }
+            }
+        };
+
+        fetchOrganizer();
 
         return () => {
-            window.history.scrollRestoration = "auto";
+            cancelled = true;
+        };
+    }, [slug]);
+
+    // Fetch owned initiatives
+
+    useEffect(() => {
+        let cancelled = false;
+
+        const fetchOwnedInitiatives = async () => {
+            try {
+                const response = await fetch("/api/site-accounts/owned", {
+                    cache: "no-store",
+                });
+
+                if (!response.ok) {
+                    throw new Error("Failed to fetch owned initiatives");
+                }
+
+                const data: Organizer[] = await response.json();
+
+                if (!cancelled) {
+                    setOwnedInitiatives(data);
+                }
+            } catch (error) {
+                console.error("Error fetching owned initiatives:", error);
+            } finally {
+                if (!cancelled) {
+                    setLoadingOwnership(false);
+                }
+            }
+        };
+
+        fetchOwnedInitiatives();
+
+        return () => {
+            cancelled = true;
         };
     }, []);
 
-    const organizer = organizerTestData.find(
-        (item) => item.URL === slug
-    );
-    if (!organizer) {
-        return <div className="p-10">Organizer not found</div>;
-    }
+    // Fetch events
 
-    const [currentUser, setCurrentUser] = useState<User | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [backgroundColor, accentColor, textColor] = organizer.colors;
+    useEffect(() => {
+        let cancelled = false;
 
-    const [isEditingName, setIsEditingName] = useState(false);
-    const [editedName, setEditedName] = useState(organizer.name);
+        const fetchEvents = async () => {
+            try {
+                const [eventsResponse, subscriptionsResponse] = await Promise.all([
+                    fetch(`/api/site-accounts/${slug}/events`, {
+                        cache: "no-store",
+                    }),
+                    fetch("/api/users/me/subscriptions", {
+                        cache: "no-store",
+                    }),
+                ]);
 
-    const [description, setDescription] = useState(organizer.description);
-
-    const [sections, setSections] = useState(organizer.sections);
-
-    
-    const updateSectionData = (
-        sectionIndex: number,
-        field: keyof Sections["data"],
-        valueIndex: number,
-        value: string,
-        operation: "update" | "add" | "remove" = "update"
-    ) => {
-        setSections(prev =>
-            prev.map((section, index) => {
-                if (index !== sectionIndex) return section;
-
-                const currentValues = section.data[field];
-
-                if (!Array.isArray(currentValues)) return section;
-
-                const updatedValues = [...currentValues] as string[];
-
-                if (operation === "add") {
-                    updatedValues.push(value);
-                } else if (operation === "remove") {
-                    updatedValues.splice(valueIndex, 1);
-                } else {
-                    updatedValues[valueIndex] = value;
+                if (!eventsResponse.ok) {
+                    throw new Error("Failed to load events");
                 }
 
-                return {
-                    ...section,
-                    data: {
-                        ...section.data,
-                        [field]: updatedValues
+                if (!subscriptionsResponse.ok) {
+                    throw new Error("Failed to load subscriptions");
+                }
+
+                const data: Event[] = await eventsResponse.json();
+                const subscriptions: { events: number[] } =
+                    await subscriptionsResponse.json();
+
+                const filledEvents = data.map((event) => ({
+                    ...event,
+                    subscribed: subscriptions.events.includes(event.id),
+                }));
+
+                if (!cancelled) {
+                    setEvents(filledEvents);
+                }
+            } catch (error) {
+                console.error("Error fetching events:", error);
+            }
+        };
+
+        fetchEvents();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [slug]);
+
+    // Organizer data and ownership
+
+    const isOwner = ownedInitiatives.some(
+        (initiative) =>
+            String(initiative.id) === String(organizer?.id)
+    );
+
+    // Initialize editing state
+
+    useEffect(() => {
+        if (!organizer) return;
+
+        setEditedName(organizer.name ?? "");
+        setDescription(organizer.description ?? "");
+        //setSections(organizer.sections ?? []);
+    }, [organizer]);
+
+    // Ownership protection
+
+    useEffect(() => {
+        if (
+            !loadingOrganizer &&
+            organizer &&
+            !loadingOwnership &&
+            !isOwner
+        ) {
+            router.replace(`/organizer/${slug}`);
+        }
+    }, [
+        loadingOrganizer,
+        loadingOwnership,
+        organizer,
+        isOwner,
+        router,
+        slug,
+    ]);
+
+    // Section editing
+
+    const updateSectionData = useCallback((
+        sectionIndex: number,
+        field: keyof Sections["data"],
+        value: string | Event | CombinedSectionItem[] | undefined
+    ) => {
+        setSections(prev =>
+            prev.map((section, index) =>
+                index === sectionIndex
+                    ? {
+                        ...section,
+                        data: {
+                            ...section.data,
+                            [field]: value,
+                        },
                     }
-                };
-            })
+                    : section
+            )
         );
-    };
+    }, []);
 
-    const createEmptySection = (): Sections => ({
-        layout_variant: -1,
-        data: {
-            title: [],
-            text: [],
-            image: [],
-            events: [],
-        },
-    });
-
-    const addSectionAt = (index: number) => {
-        setSections(current => [
-            ...current.slice(0, index),
-            createEmptySection(),
-            ...current.slice(index),
-        ]);
-    };
-
-    const updateSectionLayout = (sectionIndex: number, layoutVariant: number) => {
+    const updateSectionLayout = useCallback((
+        sectionIndex: number,
+        layoutVariant: number
+    ) => {
         setSections(current =>
             current.map((section, index) =>
                 index === sectionIndex
@@ -132,73 +319,158 @@ export default function EditOrganizerPage() {
                     : section
             )
         );
+    }, []);
+
+    // Save to DB
+
+    const handleSave = async () => {
+        if (!organizer || isSaving) return;
+
+        setIsSaving(true);
+        setSaveError(null);
+
+        try {
+            const [pictureBase64, bannerBase64] = await Promise.all([
+                editedPicture
+                    ? fileToBase64(editedPicture)
+                    : Promise.resolve(removePicture ? "" : organizer.picture),
+
+                editedBanner
+                    ? fileToBase64(editedBanner)
+                    : Promise.resolve(removeBanner ? "" : organizer.banner),
+            ]);
+
+            const payload: Omit<UpdateOrganizerRequest, "layout"> = {
+                creator_id: organizer.creator_id,
+                name: editedName,
+                picture: pictureBase64,
+                banner: bannerBase64,
+                description,
+                colors: organizer.colors,
+                contact: organizer.contact,
+            };
+
+            const response = await fetch(`/api/site-accounts/${organizer.id}`, {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => null);
+                throw new Error(errorData?.message ?? "Failed to save organizer");
+            }
+
+            const updatedOrganizer: Organizer = await response.json();
+
+            setOrganizer(updatedOrganizer);
+            setEditedName(updatedOrganizer.name ?? "");
+            setDescription(updatedOrganizer.description);
+
+            setEditedBanner(null);
+            setEditedPicture(null);
+            setRemoveBanner(false);
+            setRemovePicture(false);
+
+            router.push(`/organizer/${slug}`);
+        } catch (error) {
+            console.error("Error saving organizer:", error);
+            setSaveError(
+                error instanceof Error
+                    ? error.message
+                    : "Something went wrong while saving"
+            );
+        } finally {
+            setIsSaving(false);
+        }
     };
 
-    useEffect(() => {
-        let cancelled = false;
+    // Loading and access states
 
-        async function checkAccess() {
-            try {
-                const res = await fetch("/api/auth/me", {
-                    cache: "no-store",
-                });
-
-                if (res.status === 401) {
-                    window.location.href =
-                        `/api/auth/refresh?from=${encodeURIComponent(
-                            `/organizer/${slug}/edit`
-                        )}`;
-                    return;
-                }
-
-                if (!res.ok) {
-                    throw new Error("Could not load user");
-                }
-
-                const user: User = await res.json();
-
-                if (cancelled) return;
-
-                setCurrentUser(user);
-
-                // Check whether the user owns this organizer
-                const isOwner =
-                    organizer?.owners?.includes(Number(user.id)) ?? false;
-
-                if (!organizer || !isOwner) {
-                    router.replace(`/organizer/${slug}`);
-                    return;
-                }
-
-                setLoading(false);
-
-                requestAnimationFrame(() => {
-                    window.scrollTo({
-                        top: scrollPosition.current,
-                        left: 0,
-                        behavior: "instant",
-                    });
-                });
-
-            } catch (error) {
-                console.error("Access check failed:", error);
-
-                if (!cancelled) {
-                    router.replace(`/organizer/${slug}`);
-                }
-            }
-        }
-
-        checkAccess();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [slug, organizer, router]);
-
-    if (loading || !organizer) {
-        return <div className="p-10">Checking access...</div>;
+    if (loadingOrganizer || (organizer && loadingOwnership)) {
+        return <div className="p-10">Loading organizer...</div>;
     }
+
+    if (!organizer) {
+        return <div className="p-10">Organizer not found</div>;
+    }
+
+    if (!isOwner) {
+        return <div className="p-10">Redirecting...</div>;
+    }
+
+    // Organizer styling
+
+
+    const [backgroundColor, accentColor, textColor] = organizer.colors?.length
+    ? organizer.colors
+    : [
+        "var(--background)",
+        "var(--header)",
+        "var(--text)",
+    ];
+
+    //Update Fields
+
+    const handleImageChange = (
+        files: File[],
+        field: "banner" | "picture"
+    ) => {
+        const file = files[0];
+        if (!file) return;
+
+        if (field === "banner") {
+            setEditedBanner(file);
+            setRemoveBanner(false);
+        } else {
+            setEditedPicture(file);
+            setRemovePicture(false);
+        }
+    };
+
+    const removeItem = (field: "banner" | "picture") => {
+        if (field === "banner") {
+            setEditedBanner(null);
+            setRemoveBanner(true);
+        } else {
+            setEditedPicture(null);
+            setRemovePicture(true);
+        }
+    };
+
+    // Contact information
+
+    const location = organizer.contact.find(
+        (item) => item.type === "location"
+    )?.adress;
+
+    const contactInfo = organizer.contact.find(
+        (item) => item.type === "email"
+    )?.adress;
+
+    const website = organizer.contact.find(
+        (item) => item.type === "website"
+    )?.adress;
+
+
+    // Section management
+
+    const createEmptySection = (): Sections => ({
+        layout_variant: -1,
+        data: {},
+    });
+
+    const addSectionAt = (index: number) => {
+        setSections((current) => [
+            ...current.slice(0, index),
+            createEmptySection(),
+            ...current.slice(index),
+        ]);
+    };
+
+    
 
     return (
         <>
@@ -206,10 +478,15 @@ export default function EditOrganizerPage() {
             <div style={{ backgroundColor, color: textColor }} className="pb-16 lg:pt-12 md:pt-13 sm:pt-14 pt-14">
                 <div className="relative w-full overflow-x-hidden">
                     {/* Bannerimage */}
-                    <img
-                        src={organizer.banner}
+                    <EditableImage
+                        image={removeBanner ? undefined : bannerPreview}
+                        color={accentColor}
+                        redColor="var(--filter-exclude-x-bg)"
+                        textColor={textColor}
+                        className="h-72 w-full"
                         alt={`${organizer.name} banner`}
-                        className="w-full h-72 object-cover"
+                        onChange={(files) => handleImageChange(files, "banner")}
+                        onRemove={() => removeItem("banner")}
                     />
 
                     {/* Top left field */}
@@ -218,33 +495,16 @@ export default function EditOrganizerPage() {
                         style={{ backgroundColor: `color-mix(in srgb, ${accentColor} 80%, transparent)`, color: textColor}}
                     >
                         <div className="relative h-6 md:h-8 lg:h-9 aspect-square shrink-0">
-                            <img
-                                src={organizer.profilePic}
+                            <EditableImage
+                                image={removePicture ? undefined : picturePreview}
+                                color={accentColor}
+                                redColor="var(--filter-exclude-x-bg)"
+                                textColor={textColor}
+                                className="h-full w-full rounded-md object-cover text-xs"
                                 alt="Profile picture"
-                                className="h-full w-full rounded-md object-cover"
+                                onChange={(files) => handleImageChange(files, "picture")}
+                                onRemove={() => removeItem("picture")}
                             />
-
-                            <button
-                                onClick={() => {
-                                    // TODO: Navigate to profile picture editing page
-                                }}
-                                className="absolute inset-0 z-10 flex items-center justify-center rounded-md
-                                transition-opacity duration-200 hover:bg-black/40 group"
-                                aria-label="Edit profile picture"
-                            >
-                                <span
-                                    className="h-4 w-4 opacity-0 group-hover:opacity-100 transition-opacity"
-                                    style={{
-                                        backgroundColor: "white",
-                                        maskImage: "url('/Edit.svg')",
-                                        WebkitMaskImage: "url('/Edit.svg')",
-                                        maskRepeat: "no-repeat",
-                                        WebkitMaskRepeat: "no-repeat",
-                                        maskSize: "contain",
-                                        WebkitMaskSize: "contain"
-                                    }}
-                                />
-                            </button>
                         </div>
                         <div className="inline-flex items-center gap-2 w-fit max-w-full min-w-0">
                             <TextField
@@ -274,22 +534,14 @@ export default function EditOrganizerPage() {
                                 }}
                             />
 
-                            <button  onClick={() => {
-                                    // TODO: Open color picker somehow
-                                }} className="transition-opacity duration-200 hover:opacity-80" aria-label="Edit Organizer">
-                                <span
-                                    className="block h-4 w-4"
-                                    style={{
-                                        backgroundColor: textColor,
-                                        maskImage: "url('/palette.svg')",
-                                        WebkitMaskImage: "url('/palette.svg')",
-                                        maskRepeat: "no-repeat",
-                                        WebkitMaskRepeat: "no-repeat",
-                                        maskSize: "contain",
-                                        WebkitMaskSize: "contain"
-                                    }}
-                                />
-                            </button>
+                            <OrganizerColorPicker
+                                organizer={organizer}
+                                onColorsUpdated={(colors) => {
+                                    setOrganizer((previous) =>
+                                        previous ? { ...previous, colors } : previous
+                                    );
+                                }}
+                            />
 
                             <button  onClick={() => {
                                     // TODO: Dropdown of options/Navigate to Options Page
@@ -310,28 +562,42 @@ export default function EditOrganizerPage() {
                         </div>
 
                         <button
-                            onClick={() => {
-                                // TODO: Save / submit changes here
-
-                                router.push(`/organizer/${slug}`);
-                            }}
+                            type="button"
+                            onClick={handleSave}
+                            disabled={isSaving}
                             className="relative z-10 w-12 pt-0 pl-1 h-12 md:w-14 md:h-14 rounded-none rounded-bl-[70%]
-                            flex items-center justify-center shadow-md origin-top-right transition-transform hover:scale-110"
+                            flex items-center justify-center shadow-md origin-top-right transition-transform hover:scale-110
+                            disabled:opacity-50 disabled:cursor-not-allowed"
                             style={{ backgroundColor: accentColor }}
                             aria-label="Save changes"
                         >
-                            <span
-                                className="block h-7 aspect-square"
-                                style={{
-                                    backgroundColor: textColor,
-                                    maskImage: "url('/Check_ring.svg')",
-                                    WebkitMaskImage: "url('/Check_ring.svg')",
-                                    maskRepeat: "no-repeat",
-                                    WebkitMaskRepeat: "no-repeat",
-                                    maskSize: "contain",
-                                    WebkitMaskSize: "contain"
-                                }}
-                            />
+                            {isSaving ? (
+                                <span
+                                    className="block h-7 aspect-square"
+                                    style={{
+                                        backgroundColor: textColor,
+                                        maskImage: "url('/Check_ring.svg')",
+                                        WebkitMaskImage: "url('/Check_ring.svg')",
+                                        maskRepeat: "no-repeat",
+                                        WebkitMaskRepeat: "no-repeat",
+                                        maskSize: "contain",
+                                        WebkitMaskSize: "contain"
+                                    }}
+                                />
+                            ) : (
+                                <span
+                                    className="block h-7 aspect-square"
+                                    style={{
+                                        backgroundColor: textColor,
+                                        maskImage: "url('/Check_ring.svg')",
+                                        WebkitMaskImage: "url('/Check_ring.svg')",
+                                        maskRepeat: "no-repeat",
+                                        WebkitMaskRepeat: "no-repeat",
+                                        maskSize: "contain",
+                                        WebkitMaskSize: "contain"
+                                    }}
+                                />
+                            )}
                         </button>
                     </div>
 
@@ -343,14 +609,14 @@ export default function EditOrganizerPage() {
                     >
                         <div className="flex items-center justify-end gap-3">
                             
-                            <span>{organizer.location}</span>
+                            <span>{location}</span>
                             <span className="top-1/2 flex text-icons" style={{ color: textColor}}>
                                     <MaskIcon src="/locations.svg" className="h-4 w-4 object-contain"/>
                             </span>
                         </div>
 
                         <div className="flex items-center justify-end gap-3">
-                            <span>{organizer.contactInfo}</span>
+                            <span>{contactInfo}</span>
                             <span className="top-1/2 flex text-icons" style={{ color: textColor}}>
                                     <MaskIcon src="/contact.svg" className="h-4 w-4 object-contain"/>
                             </span>
@@ -358,12 +624,12 @@ export default function EditOrganizerPage() {
 
                         <div className="flex items-center justify-end gap-3">
                         <a
-                                href={organizer.website}
+                                href={website}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="hover:underline"
                             >
-                                {organizer.website}
+                                {website}
                             </a>
                             <span className="top-1/2 flex text-icons" style={{ color: textColor}}>
                                     <MaskIcon src="/globe.svg" className="h-4 w-4 object-contain"/>
@@ -459,7 +725,7 @@ export default function EditOrganizerPage() {
 
                     <PageContent scrollable backgroundColor={accentColor} accentColor={textColor} className="pb-4">
                         <div className="flex items-center py-2" style={{ gap: "12px" }}>
-                            {organizer.events.map((event) => (
+                            {events.map((event) => (
                                 <div
                                     key={event.id}
                                     data-scroll-scale

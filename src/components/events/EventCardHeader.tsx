@@ -1,39 +1,79 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import type { Post } from "../../testdata/EventPostData";
+import type { Event } from "@/lib/events";
 import MaskIcon from "@/components/shared/MaskIcon";
-import Link from "next/link";
 import type { Route } from "next";
 import calendarIcon from "../../app/oldJsVersion/assets/addCalendar.png";
 import { FavoriteButton } from "../shared/CardActions";
 
-
 type EventCardHeaderProps = {
-    post: Post;
+    post: Event;
 };
 
 export default function EventCardHeader({
     post,
 }: EventCardHeaderProps) {
-    const [isFav, setIsFav] = useState(post.isFavorite);
+    const [isSubscribed, setIsSubscribed] = useState(
+        post.subscribed ?? false
+    );
+    const [loaded, setLoaded] = useState(false);
 
-    function toggleFavorite() {
-        setIsFav((prev) => !prev);
-    }
+    useEffect(() => {
+        let cancelled = false;
 
+        async function fillEvent() {
+            try {
+                const response = await fetch(
+                    "/api/users/me/subscriptions",
+                    { cache: "no-store" }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to fetch subscriptions");
+                }
+
+                const subscriptions: { events: number[] } =
+                    await response.json();
+
+                const subscribed = subscriptions.events.includes(
+                    Number(post.id)
+                );
+
+                console.log("[EventCardHeader] Subscription:", {
+                    id: post.id,
+                    subscribed,
+                });
+
+                if (!cancelled) {
+                    setIsSubscribed(subscribed);
+                }
+            } catch (error) {
+                console.error("Failed to fill event:", error);
+            } finally {
+                if (!cancelled) setLoaded(true);
+            }
+        }
+
+        fillEvent();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [post.id]);
+    
     return (
         <div className="flex items-center justify-between bg-event-header p-1.5 [container-type:inline-size]">
             <div className="flex min-w-0 items-center text-event-header-text gap-[2cqw]">
                     <img
-                        src={post.initiativePP}
-                        alt={post.initiativeName}
+                        src={post["owner-picture"]}
+                        alt={post["owner-name"]}
                         className="aspect-square w-[7cqw] shrink-0 rounded-sm object-cover"
                     />
-                <Link href={`/organizer/${post.initiativeID}` as Route}>
+                <Link href={`/organizer/${post.id}` as Route}>
                     <span className="min-w-0 font-semibold leading-[1.1] text-[clamp(8px,3.6cqw,20px)]">
-                        {post.initiativeName}
+                        {post["owner-name"]}
                     </span>
                 </Link>
             </div>
@@ -42,7 +82,7 @@ export default function EventCardHeader({
                 <FavoriteButton
                     kind="events"
                     id={Number(post.id)}
-                    initial={post.isFavorite}
+                    initial={isSubscribed}
                     label={post.name}
                     className="h-[7cqw] w-[7cqw]"
                     iconClassName="h-full w-full"

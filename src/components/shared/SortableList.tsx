@@ -181,9 +181,7 @@ export default function SortableList<T extends object>({
         const target = e.target as HTMLElement;
 
         // Only allow dragging from the dedicated handle.
-        if (!target.closest("[data-drag-handle]")) {
-            return;
-        }
+        if (!target.closest("[data-drag-handle]")) return;
 
         // Ignore interactive elements.
         if (
@@ -206,8 +204,6 @@ export default function SortableList<T extends object>({
             x: e.clientX,
             y: e.clientY
         };
-
-        e.currentTarget.setPointerCapture(e.pointerId);
     };
 
 

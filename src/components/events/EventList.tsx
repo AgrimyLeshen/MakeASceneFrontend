@@ -3,9 +3,10 @@
 
 import { useMemo, useState, useEffect, useRef } from "react";
 import EventCard from "./EventCard";
+import { Event } from "@/lib/events";
 
 interface EventListProps {
-  events: any[];
+  events: Event[];
 }
 
 function getColumnCount(width: number): number {
@@ -55,6 +56,50 @@ function useContainerWidth() {
 
 export default function EventList({ events }: EventListProps) {
     const { containerRef, width } = useContainerWidth();
+    const [filledEvents, setFilledEvents] = useState<Event[]>([]);
+
+    useEffect(() => {
+        let cancelled = false;
+
+        async function fillEventSubscriptions() {
+            try {
+                const response = await fetch("/api/users/me/subscriptions");
+
+                if (!response.ok) {
+                    throw new Error("Failed to fetch subscriptions");
+                }
+
+                const subscriptions: { events: number[] } =
+                    await response.json();
+
+                const enrichedEvents = events.map((event) => ({
+                    ...event,
+                    subscribed: subscriptions.events.includes(event.id),
+                }));
+
+                if (!cancelled) {
+                    setFilledEvents(enrichedEvents);
+                }
+            } catch (error) {
+                console.error("Failed to fill events:", error);
+
+                if (!cancelled) {
+                    setFilledEvents(
+                        events.map((event) => ({
+                            ...event,
+                            subscribed: false,
+                        }))
+                    );
+                }
+            }
+        }
+
+        fillEventSubscriptions();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [events]);
 
     const columns = useMemo(() => {
         return distributeToColumns(

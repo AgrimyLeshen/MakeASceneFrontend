@@ -1,5 +1,5 @@
 import type { ComponentType } from "react";
-import type { Post } from "../../../testdata/EventPostData";
+import type { Event } from "@/lib/events";
 
 import BasicLayout from "./Basic/BasicLayout";
 import TicketLayout from "./Ticket/TicketLayout";
@@ -7,15 +7,15 @@ import GraficLayout from "./Grafic/GraficLayout";
 import TheatricLayout from "./Theatric/TheatricLayout";
 
 type EventLayoutProps = {
-    post: Post;
+  post: Event;
 };
 
 export const layoutRegistry: Record<
-    Post["layoutType"],
-    ComponentType<EventLayoutProps>
+  number,
+  ComponentType<EventLayoutProps>
 > = {
-    basic: BasicLayout,
-    ticket: TicketLayout,
-    grafic: GraficLayout,
-    theatric: TheatricLayout,
+  0: BasicLayout,
+  1: TicketLayout,
+  2: GraficLayout,
+  3: TheatricLayout,
 };

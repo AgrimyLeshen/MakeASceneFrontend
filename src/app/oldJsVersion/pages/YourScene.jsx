@@ -7,10 +7,10 @@ import EventList from '../components/EventList';
 import Header from '../components/Header';
 import Sidebar from '../components/Sidebar';
 import Filterbar from '../components/Filterbar';
-import { testPosts } from "../../../testdata/EventPostData";
+import { testEvents } from "../../../testdata/EventPostData";
 
 function YourScene() {
-    const [events, setEvents] = useState(testPosts);
+    const [events, setEvents] = useState(testEvents);
     const [activeSetting, setActiveSetting] = useState("MyScene");
     const [isSidebarOpen, setIsSidebarOpen] = useState(false);
     const [isFilterbarOpen, setIsFilterbarOpen] = useState(false);

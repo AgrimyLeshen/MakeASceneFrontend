@@ -1,4 +1,4 @@
-import type { Post } from "@/testdata/EventPostData";
+import type { Event } from "@/lib/events"; 
 import type { Initiative, TagSearchResult } from "@/lib/Search";
 
 /*
@@ -14,16 +14,12 @@ const byName = <T extends { name?: string }>(a: T, b: T) => collator.compare(a.n
 const numericId = (id: string | number) => Number(String(id).replace(/\D/g, "")) || 0;
 
 /** Start of an event as a timestamp ("18.07.2026" + "10:00"). Broken dates go to the end. */
-function startOf(p: Post): number {
-  const date = p.date.type === "single" ? p.date.value : p.date.from;
-  const time = p.time.type === "single" ? p.time.value : p.time.from;
-  const [d, m, y] = date.split(".").map(Number);
-  const [h = 0, min = 0] = time.split(":").map(Number);
-  const t = new Date(y, m - 1, d, h, min).getTime();
+function startOf(p: Event): number {
+  const t = Date.parse(p.from);
   return Number.isFinite(t) ? t : Infinity;
 }
 
-export function sortEvents(events: Post[], sort: string): Post[] {
+export function sortEvents(events: Event[], sort: string): Event[] {
   const list = [...events];
   switch (sort) {
     case "upcoming":     return list.sort((a, b) => startOf(a) - startOf(b));
