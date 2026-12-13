@@ -98,9 +98,15 @@ export async function getUserInitiatives(
 export async function getOrganizer(
     id: number
 ): Promise<Organizer> {
-    return authenticatedRequest<Organizer>(
-        `/site_accounts/${id}`
-    );
+    const [organizer, events] = await Promise.all([
+        authenticatedRequest<Organizer>(`/site_accounts/${id}`),
+        getOrganizerEvents(id),
+    ]);
+
+    return {
+        ...organizer,
+        events,
+    };
 }
 
 // --------------------------------------------------

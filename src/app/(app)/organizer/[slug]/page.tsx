@@ -88,8 +88,6 @@ export default function OrganizerPage() {
     const [ownedInitiatives, setOwnedInitiatives] = useState<Organizer[]>([]);
     const [loadingOwnership, setLoadingOwnership] = useState(true);
 
-    const [events, setEvents] = useState<Event[]>([]);
-
     const [isSubscribed, setIsSubscribed] = useState(false);
     const [isNotification, setIsNotification] = useState(false);
 
@@ -179,38 +177,6 @@ export default function OrganizerPage() {
         };
     }, []);
 
-    // Fetch events
-
-    useEffect(() => {
-        let cancelled = false;
-
-        const fetchEvents = async () => {
-        try {
-            const response = await fetch(
-            `/api/site-accounts/${slug}/events`,
-            { cache: "no-store" }
-            );
-
-            if (!response.ok) {
-            throw new Error("Failed to load events");
-            }
-
-            const data: Event[] = await response.json();
-
-            if (!cancelled) {
-            setEvents(data);
-            }
-        } catch (error) {
-            console.error("Error fetching events:", error);
-        }
-        };
-
-        fetchEvents();
-
-        return () => {
-        cancelled = true;
-        };
-    }, [slug]);
 
     // Loading and not-found states
 
@@ -529,7 +495,7 @@ export default function OrganizerPage() {
 
                     <PageContent scrollable backgroundColor={accentColor} accentColor={textColor} className="pb-4">
                         <div className="flex items-center py-2" style={{ gap: "12px" }}>
-                            {events.map((event) => (
+                            {(organizer?.events ?? []).map((event) => (
                                 <div
                                     key={event.id}
                                     data-scroll-scale

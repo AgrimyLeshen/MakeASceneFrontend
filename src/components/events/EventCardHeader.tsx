@@ -71,7 +71,7 @@ export default function EventCardHeader({
                         alt={post["owner-name"]}
                         className="aspect-square w-[7cqw] shrink-0 rounded-sm object-cover"
                     />
-                <Link href={`/organizer/${post.id}` as Route}>
+                <Link href={`/organizer/${post["owner-id"]}` as Route}>
                     <span className="min-w-0 font-semibold leading-[1.1] text-[clamp(8px,3.6cqw,20px)]">
                         {post["owner-name"]}
                     </span>

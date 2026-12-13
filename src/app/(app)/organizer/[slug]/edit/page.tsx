@@ -21,6 +21,7 @@ import {
     type Sections,
     type CombinedSectionItem,
 } from "@/testdata/organizer";
+import { text } from "stream/consumers";
 
 function useFilePreview(file: File | null, fallback: string) {
     const [preview, setPreview] = useState(fallback);
@@ -77,11 +78,8 @@ export default function EditOrganizerPage() {
     const [ownedInitiatives, setOwnedInitiatives] = useState<Organizer[]>([]);
     const [loadingOwnership, setLoadingOwnership] = useState(true);
 
-    const [events, setEvents] = useState<Event[]>([]);
-
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
-    const [loadingEvents, setLoadingEvents] = useState(true);
 
     // Editing state
 
@@ -188,54 +186,10 @@ export default function EditOrganizerPage() {
         };
     }, []);
 
-    // Fetch events
-
-    useEffect(() => {
-        let cancelled = false;
-
-        const fetchEvents = async () => {
-            try {
-                const [eventsResponse, subscriptionsResponse] = await Promise.all([
-                    fetch(`/api/site-accounts/${slug}/events`, {
-                        cache: "no-store",
-                    }),
-                    fetch("/api/users/me/subscriptions", {
-                        cache: "no-store",
-                    }),
-                ]);
-
-                if (!eventsResponse.ok || !subscriptionsResponse.ok) {
-                    throw new Error("Failed to load events or subscriptions");
-                }
-
-                const data: Event[] = await eventsResponse.json();
-                const subscriptions: { events: number[] } =
-                    await subscriptionsResponse.json();
-
-                const filledEvents = data.map((event) => ({
-                    ...event,
-                    subscribed: subscriptions.events.includes(Number(event.id)),
-                }));
-
-                if (!cancelled) setEvents(filledEvents);
-            } catch (error) {
-                console.error("Error fetching events:", error);
-            } finally {
-                if (!cancelled) setLoadingEvents(false);
-            }
-        };
-
-        fetchEvents();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [slug]);
-
     useLayoutEffect(() => {
         window.history.scrollRestoration = "manual";
 
-        if (loadingOrganizer || loadingOwnership || loadingEvents) return;
+        if (loadingOrganizer || loadingOwnership) return;
 
         const frame1 = requestAnimationFrame(() => {
             const frame2 = requestAnimationFrame(() => {
@@ -258,7 +212,7 @@ export default function EditOrganizerPage() {
                 cancelAnimationFrame(cleanupFrame.current);
             }
         };
-    }, [loadingOrganizer, loadingOwnership, loadingEvents]);
+    }, [loadingOrganizer, loadingOwnership]);
 
     // Organizer data and ownership
 
@@ -547,6 +501,11 @@ export default function EditOrganizerPage() {
 
                             <OrganizerColorPicker
                                 organizer={organizer}
+                                onColorsChange={(colors) => {
+                                    setOrganizer((previous) =>
+                                        previous ? { ...previous, colors } : previous
+                                    );
+                                }}
                                 onColorsUpdated={(colors) => {
                                     setOrganizer((previous) =>
                                         previous ? { ...previous, colors } : previous
@@ -666,7 +625,7 @@ export default function EditOrganizerPage() {
                 <div className="w-full pt-8" style={{ backgroundColor: accentColor }}>
                     <PageContent>
                         <div className="relative flex items-start justify-between pb-4">
-                            <h2 className="!text-2xl !font-extrabold">
+                            <h2 className="!text-2xl !font-extrabold" style={{ color: textColor }}>
                                 Our Events
                             </h2>
 
@@ -736,7 +695,7 @@ export default function EditOrganizerPage() {
 
                     <PageContent scrollable backgroundColor={accentColor} accentColor={textColor} className="pb-4">
                         <div className="flex items-center py-2" style={{ gap: "12px" }}>
-                            {events.map((event) => (
+                            {(organizer?.events ?? []).map((event) => (
                                 <div
                                     key={event.id}
                                     data-scroll-scale

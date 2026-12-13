@@ -1,4 +1,5 @@
 // Types and interfaces
+import { Event } from "./events";
 
 export interface Contact {
     type: string;
@@ -17,7 +18,7 @@ export interface LayoutObject {
     };
 }
 
-export interface Organizer {
+export interface Initiative {
     id: number;
     creator_id: number;
     name?: string;
@@ -29,15 +30,17 @@ export interface Organizer {
     layout?: LayoutObject[];
 }
 
+export type Organizer = Initiative & {events?: Event[]}
+
 export interface UpdateOrganizerRequest {
-    creator_id: number;
-    name: string;
-    layout: LayoutObject[];
-    picture: string;
-    colors: string[];
-    contact: Contact[];
-    banner: string;
-    description: string;
+    creator_id?: number;
+    name?: string;
+    layout?: LayoutObject[];
+    picture?: string;
+    colors?: string[];
+    contact?: Contact[];
+    banner?: string;
+    description?: string;
     visible?: boolean;
 }
 
