@@ -98,16 +98,23 @@ export async function getUserInitiatives(
 export async function getOrganizer(
     id: number
 ): Promise<Organizer> {
-    const [organizer, events] = await Promise.all([
-        authenticatedRequest<Organizer>(`/site_accounts/${id}`),
-        getOrganizerEvents(id),
-    ]);
+    try {
+        const [organizer, events, owner] = await Promise.all([
+            authenticatedRequest<Organizer>(`/site_accounts/${id}`),
+            getOrganizerEvents(id),
+            isOwner(id),
+        ]);
 
-    return {
-        ...organizer,
-        events,
-    };
-}
+        return {
+            ...organizer,
+            events,
+            isOwner: owner,
+        };
+    } catch (error) {
+        console.error("getOrganizer failed:", error);
+        throw error;
+    }
+}//Need to add isSubscribed
 
 // --------------------------------------------------
 // GET: Organizer events
@@ -118,6 +125,20 @@ export async function getOrganizerEvents(
 ): Promise<Event[]> {
     return publicRequest<Event[]>(
         `/event?organizers=${organizerId}`
+    );
+} 
+
+// --------------------------------------------------
+// GET: Check organizer ownership
+// --------------------------------------------------
+
+export async function isOwner(
+    organizerId: number
+): Promise<boolean> {
+    const ownedInitiatives = await getUserInitiatives();
+
+    return ownedInitiatives.some(
+        (initiative) => initiative.id === organizerId
     );
 }
 

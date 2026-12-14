@@ -85,9 +85,6 @@ export default function OrganizerPage() {
     const [organizer, setOrganizer] = useState<Organizer | null>(null);
     const [loadingOrganizer, setLoadingOrganizer] = useState(true);
 
-    const [ownedInitiatives, setOwnedInitiatives] = useState<Organizer[]>([]);
-    const [loadingOwnership, setLoadingOwnership] = useState(true);
-
     const [isSubscribed, setIsSubscribed] = useState(false);
     const [isNotification, setIsNotification] = useState(false);
 
@@ -141,42 +138,6 @@ export default function OrganizerPage() {
         };
     }, [slug]);
 
-    // Fetch owned initiatives
-
-    useEffect(() => {
-        let cancelled = false;
-
-        const fetchOwnedInitiatives = async () => {
-        try {
-            const response = await fetch("/api/site-accounts/owned", {
-            cache: "no-store",
-            });
-
-            if (!response.ok) {
-            throw new Error("Failed to fetch owned initiatives");
-            }
-
-            const data: Organizer[] = await response.json();
-
-            if (!cancelled) {
-            setOwnedInitiatives(data);
-            }
-        } catch (error) {
-            console.error("Error fetching owned initiatives:", error);
-        } finally {
-            if (!cancelled) {
-            setLoadingOwnership(false);
-            }
-        }
-        };
-
-        fetchOwnedInitiatives();
-
-        return () => {
-        cancelled = true;
-        };
-    }, []);
-
 
     // Loading and not-found states
 
@@ -188,11 +149,7 @@ export default function OrganizerPage() {
         return <div className="p-10">Organizer not found</div>;
     }
 
-    // Organizer data and ownership
-
-    const isOwner = ownedInitiatives.some(
-        (initiative) => String(initiative.id) === String(organizer.id)
-    );
+    // Organizer data
 
     const [backgroundColor, accentColor, textColor] = organizer.colors?.length
         ? organizer.colors
@@ -253,7 +210,7 @@ export default function OrganizerPage() {
                     </div>
 
                     {/* Top right field */}
-                    {loadingOwnership ? null : !isOwner ? (
+                    {organizer?.isOwner === false ? (
                         <div className="absolute max-w-[calc(100%-150px)] top-0 right-0 flex flex-wrap justify-end flex-row m-2 md:m-3 gap-1 md:gap-2 shrink-0">
                             {isSubscribed ? (
                                 <div className="flex items-center rounded-md overflow-hidden"
@@ -425,7 +382,7 @@ export default function OrganizerPage() {
                                 Our Events
                             </h2>
 
-                            {isOwner && (
+                            {organizer?.isOwner && (
                                 <>
                                     <div className="group absolute left-1/2 top-0 -translate-x-1/2 -mt-8 overflow-visible flex items-center justify-center">
 

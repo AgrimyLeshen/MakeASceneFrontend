@@ -75,9 +75,6 @@ export default function EditOrganizerPage() {
     const [organizer, setOrganizer] = useState<Organizer | null>(null);
     const [loadingOrganizer, setLoadingOrganizer] = useState(true);
 
-    const [ownedInitiatives, setOwnedInitiatives] = useState<Organizer[]>([]);
-    const [loadingOwnership, setLoadingOwnership] = useState(true);
-
     const [isSaving, setIsSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -150,46 +147,11 @@ export default function EditOrganizerPage() {
         };
     }, [slug]);
 
-    // Fetch owned initiatives
-
-    useEffect(() => {
-        let cancelled = false;
-
-        const fetchOwnedInitiatives = async () => {
-            try {
-                const response = await fetch("/api/site-accounts/owned", {
-                    cache: "no-store",
-                });
-
-                if (!response.ok) {
-                    throw new Error("Failed to fetch owned initiatives");
-                }
-
-                const data: Organizer[] = await response.json();
-
-                if (!cancelled) {
-                    setOwnedInitiatives(data);
-                }
-            } catch (error) {
-                console.error("Error fetching owned initiatives:", error);
-            } finally {
-                if (!cancelled) {
-                    setLoadingOwnership(false);
-                }
-            }
-        };
-
-        fetchOwnedInitiatives();
-
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
+    
     useLayoutEffect(() => {
         window.history.scrollRestoration = "manual";
 
-        if (loadingOrganizer || loadingOwnership) return;
+        if (loadingOrganizer) return;
 
         const frame1 = requestAnimationFrame(() => {
             const frame2 = requestAnimationFrame(() => {
@@ -212,14 +174,7 @@ export default function EditOrganizerPage() {
                 cancelAnimationFrame(cleanupFrame.current);
             }
         };
-    }, [loadingOrganizer, loadingOwnership]);
-
-    // Organizer data and ownership
-
-    const isOwner = ownedInitiatives.some(
-        (initiative) =>
-            String(initiative.id) === String(organizer?.id)
-    );
+    }, [loadingOrganizer]);
 
     // Initialize editing state
 
@@ -237,16 +192,13 @@ export default function EditOrganizerPage() {
         if (
             !loadingOrganizer &&
             organizer &&
-            !loadingOwnership &&
-            !isOwner
+            !organizer.isOwner
         ) {
             router.replace(`/organizer/${slug}`);
         }
     }, [
         loadingOrganizer,
-        loadingOwnership,
         organizer,
-        isOwner,
         router,
         slug,
     ]);
@@ -354,15 +306,11 @@ export default function EditOrganizerPage() {
 
     // Loading and access states
 
-    if (loadingOrganizer || (organizer && loadingOwnership)) {
-        return <div className="p-10">Loading organizer...</div>;
+    if (loadingOrganizer || !organizer) {
+        return <div className="p-10">Loading...</div>;
     }
 
-    if (!organizer) {
-        return <div className="p-10">Organizer not found</div>;
-    }
-
-    if (!isOwner) {
+    if (!organizer.isOwner) {
         return <div className="p-10">Redirecting...</div>;
     }
 
