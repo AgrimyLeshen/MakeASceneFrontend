@@ -1,5 +1,5 @@
 "use client";
-import { testPosts } from "@/testdata/EventPostData";
+import { testEvents } from "@/testdata/EventPostData";
 import EventList from "@/components/events/EventList";
 import PageContent from '@/components/shared/PageContent';
 import { FilterData } from '@/components/forms/Filter';
@@ -27,10 +27,7 @@ const headerConfig = {
     blockedTags: filters,
   },
   hamburgerContent: {
-    initiatives: [
-      { id: "a", name: "Initiative Name", hasNotification: true, href: "/organizer" },
-      { id: "b", name: "Initiative Name", href: "/initiative/b" },
-    ],
+    initiatives: [],
     hasUnreadNotifications: true,
     aboutLinks: [...DEFAULT_ABOUT_LINKS],
     sections: [...ALL_MENU_SECTIONS],
@@ -39,7 +36,7 @@ const headerConfig = {
 
 
 export default function MyScenePage() {
-  const events = testPosts;
+  const events = testEvents;
 
     return(
         <>

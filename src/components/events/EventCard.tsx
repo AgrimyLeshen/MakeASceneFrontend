@@ -1,13 +1,13 @@
-import type { Post } from "../../testdata/EventPostData";
+import type { Event } from "@/lib/events"; 
 import EventCardHeader from "./EventCardHeader";
 import { layoutRegistry } from "./EventLayouts/layoutRegistry";
 
 type EventCardProps = {
-    post: Post;
+    post: Event;
 };
 
 export default function EventCard({ post }: EventCardProps) {
-    const Layout = layoutRegistry[post.layoutType];
+    const Layout = layoutRegistry[post.layout];
 
     return (
         <article

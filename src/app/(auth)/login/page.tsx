@@ -14,7 +14,7 @@ export default async function LoginPage({
   async function login(formData: FormData) {
     "use server";
 
-    const email = String(formData.get("email"));
+    const email = String(formData.get("email")).toLowerCase( );
     const password = String(formData.get("password"));
 
     let res: Response;

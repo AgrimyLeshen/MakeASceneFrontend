@@ -71,7 +71,7 @@ export default function PageContent({
     }
 
     return (
-        <div className={`mx-auto w-full max-w-full ${gutterClasses} transition-[padding] duration-200 ease-linear ${className}`}>
+        <div className={`mx-auto w-full max-w-full ${gutters} transition-[padding] duration-200 ease-linear ${className}`}>
             {children}
         </div>
     );

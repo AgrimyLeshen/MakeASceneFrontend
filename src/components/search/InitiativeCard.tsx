@@ -15,13 +15,13 @@ export default function InitiativeCard({ initiative }: { initiative: Initiative 
 
     <article className="relative flex w-full flex-col overflow-hidden rounded-md bg-header text-text [container-type:inline-size]">
         <div className="relative aspect-[3/1] w-full bg-background">
-
-            <img src={initiative.banner} alt="" loading="lazy" className="h-full w-full object-cover" />
-
             <div className="absolute right-1 top-1 z-20 flex text-icons [filter:drop-shadow(0_1px_2px_rgba(0,0,0,0.6))]">
                 <FavoriteButton kind="site_accounts" id={initiative.id} initial={initiative.subscribed ?? false} label={name} />
                 <MoreButton label={name} />
             </div>
+            <Link href={`/organizer` as Route}>
+                <img src={initiative.banner} alt="" loading="lazy" className="h-full w-full object-cover" />
+            </Link>
         </div>
 
         <div className="flex flex-col px-[4cqw] pb-[4cqw]">
@@ -32,7 +32,7 @@ export default function InitiativeCard({ initiative }: { initiative: Initiative 
             />
 
             <Link
-                href={`/initiative/${initiative.id}` as Route}
+                href={`/organizer` as Route}
                 className="mt-[1.5cqw] truncate text-[clamp(11px,6cqw,18px)] text-text font-semibold after:pointer-events-none after:absolute after:inset-0 after:content-['']"
             >
                 {name}

@@ -31,7 +31,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import FilterContent from "@/components/forms/FilterContent";
 import MenuContent from "@/components/forms/HamburgerContent";
-import { useHeaderConfig } from "@/components/header/HeaderContext";
+import { useHeaderConfig, useHeaderData } from "@/components/header/HeaderContext";
 import HamburgerSideBar from "@/components/header/HamburgerSideBar";
 import FilterSideBar from "@/components/header/FilterSideBar";
 import SidebarOverlay from "@/components/header/SideBarOverlay";
@@ -119,6 +119,8 @@ export default function Header({
     /* ---------------- Sidebars ---------------- */
 
     const [panel, setPanel] = useState<Panel>(null);
+
+    const { initiatives, isLoggedIn } = useHeaderData();
 
     // click on an open sidebar's button closes it, otherwise switch to it
     const togglePanel = (target: Exclude<Panel, null>) =>
@@ -351,7 +353,11 @@ export default function Header({
                 onClose={closePanel}
             >
                 {menuContent ?? (
-                    <MenuContent {...headerConfig.hamburgerContent} onNavigate={closePanel} />
+                    <MenuContent {...headerConfig.hamburgerContent}
+                        initiatives={initiatives}
+                        canCreateInitiative={isLoggedIn}
+                        onNavigate={closePanel}
+                    />
                 )}
             </SidebarOverlay>
 

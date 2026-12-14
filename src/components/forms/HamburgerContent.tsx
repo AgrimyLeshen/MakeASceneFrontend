@@ -22,7 +22,6 @@ export interface Initiative {
   name: string;
   pfpSrc?: string;
   hasNotification?: boolean;
-  href?: string;
 }
 
 export interface MenuLinkData {
@@ -38,6 +37,7 @@ export interface MenuContentProps {
   aboutLinks?: MenuLinkData[];
   sections?: MenuSectionId[];
   onNavigate?: () => void;
+  canCreateInitiative?: boolean;
 }
 
 
@@ -137,6 +137,7 @@ export default function MenuContent({initiatives = [], onNewInitiative, hasUnrea
 
                     <div className="flex flex-col gap-1">
                         {initiatives.map((item) => {
+                            const href = `/organizer/${item.id}`;
                             const content = (
                                 <>
                                     <span className="relative h-6 w-6 shrink-0">
@@ -152,14 +153,10 @@ export default function MenuContent({initiatives = [], onNewInitiative, hasUnrea
                             );
                             const cls = `${rowBase} text-text-muted ${focusRing}`;
 
-                            return item.href ? (
-                                <MenuLink key={item.id} href={item.href} active={isActive(item.href)} onNavigate={onNavigate} className={cls}>
+                            return (
+                                <MenuLink key={item.id} href={href} active={isActive(href)} onNavigate={onNavigate} className={cls}>
                                     {content}
                                 </MenuLink>
-                                ) : (
-                                <div key={item.id} className={cls}>
-                                    {content}
-                                </div>
                             );
                         })}
                     </div>
