@@ -13,7 +13,7 @@ import { apiJson, type ApiParams } from "@/lib/apiClient";
 // 1. Configuration
 // ============================================================
 
-
+const API = process.env.API_URL ?? "https://api.makeascene.social/v1";
 
 const TZ = "Europe/Berlin";
 
@@ -169,36 +169,6 @@ async function get<T>(
 // 5. Event transformation: API event -> Post
 // ============================================================
 
-const formatDate = (date: Date) =>
-  date.toLocaleDateString("de-DE", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    timeZone: TZ,
-  });
-
-const formatTime = (date: Date) =>
-  date.toLocaleTimeString("de-DE", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: TZ,
-  });
-
-function getDataItem(
-  data: unknown[],
-  key: "image" | "text"
-): string {
-  const item = data.find(
-    (entry): entry is Record<string, unknown> =>
-      typeof entry === "object" &&
-      entry !== null &&
-      key in entry
-  );
-
-  return typeof item?.[key] === "string"
-    ? item[key] as string
-    : "";
-}
 
 // Cache tag names to avoid repeated API requests.
 const tagNameCache = new Map<number, string>();
@@ -222,71 +192,6 @@ async function getTagNames(ids: number[]) {
   return tagNameCache;
 }
 
-async function toPosts(events: ApiEvent[]): Promise<Post[]> {
-
-  const names = await getTagNames(
-    events.flatMap((event) => event.tags)
-  );
-
-  const { events: subscribedEvents } = await getSubscriptions();
-
-  return events.map((event): Post => {
-    const from = new Date(event.from);
-    const till = new Date(event.till);
-
-    const place = event["place-data"] as
-      | { formatted?: string }
-      | string
-      | null;
-
-    return {
-      id: String(event.id),
-      layoutType: LAYOUTS[event.layout] ?? "basic",
-      name: event.name,
-
-      location:
-        typeof place === "object" && place
-          ? place.formatted ?? ""
-          : "",
-
-      date:
-        formatDate(from) === formatDate(till)
-          ? {
-              type: "single",
-              value: formatDate(from),
-            }
-          : {
-              type: "range",
-              from: formatDate(from),
-              to: formatDate(till),
-            },
-
-      time: {
-        type: "range",
-        from: formatTime(from),
-        to: formatTime(till),
-      },
-
-      access: event.access.map((name) => ({
-        name,
-        selected: true,
-      })),
-
-      tags: event.tags
-        .map((id) => names.get(id))
-        .filter((name): name is string => !!name),
-
-      image: getDataItem(event.data, "image"),
-      colors: event.colors as Post["colors"],
-      slogan: getDataItem(event.data, "text"),
-      description: event.description,
-      initiativeName: event["owner-name"],
-      initiativePP: event["owner-picture"],
-      initiativeID: event["owner-id"],
-      isFavorite: subscribedEvents.has(event.id),
-    };
-  });
-}
 
 // Fetch event previews. Failures here should not break search results.
 async function getPreviews(
