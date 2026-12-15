@@ -7,6 +7,7 @@ import type {
   TagSearchResult,
 } from "@/lib/Search";
 import { getSubscriptions } from "@/lib/subscribed";
+import { fillEvents } from "./eventAPI";
 
 // ============================================================
 // 1. Configuration
@@ -204,7 +205,7 @@ export async function searchEvents(
   });
 
 
-  return events;
+  return fillEvents(events);
 }
 
 // ============================================================

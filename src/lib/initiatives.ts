@@ -30,7 +30,7 @@ export interface Initiative {
     layout?: LayoutObject[];
 }
 
-export type Organizer = Initiative & {events?: Event[]}
+export type Organizer = Initiative & {events?: Event[]; isOwner?: boolean; isSubscribed?: boolean}
 
 export interface UpdateOrganizerRequest {
     creator_id?: number;

@@ -17,6 +17,7 @@ import type {
     UpdateOrganizerRequest,
     CreateOrganizerRequest,
 } from "@/lib/initiatives";
+import { fillEvents } from "./eventAPI";
 import type { Event } from "./events";
 
 const API =
@@ -123,9 +124,11 @@ export async function getOrganizer(
 export async function getOrganizerEvents(
     organizerId: number
 ): Promise<Event[]> {
-    return publicRequest<Event[]>(
+    const events = await publicRequest<Event[]>(
         `/event?organizers=${organizerId}`
     );
+
+    return fillEvents(events);
 } 
 
 // --------------------------------------------------
