@@ -18,50 +18,7 @@ export default function EventCardHeader({
     const [isSubscribed, setIsSubscribed] = useState(
         post.subscribed ?? false
     );
-    const [loaded, setLoaded] = useState(false);
 
-    useEffect(() => {
-        let cancelled = false;
-
-        async function fillEvent() {
-            try {
-                const response = await fetch(
-                    "/api/users/me/subscriptions",
-                    { cache: "no-store" }
-                );
-
-                if (!response.ok) {
-                    throw new Error("Failed to fetch subscriptions");
-                }
-
-                const subscriptions: { events: number[] } =
-                    await response.json();
-
-                const subscribed = subscriptions.events.includes(
-                    Number(post.id)
-                );
-
-                console.log("[EventCardHeader] Subscription:", {
-                    id: post.id,
-                    subscribed,
-                });
-
-                if (!cancelled) {
-                    setIsSubscribed(subscribed);
-                }
-            } catch (error) {
-                console.error("Failed to fill event:", error);
-            } finally {
-                if (!cancelled) setLoaded(true);
-            }
-        }
-
-        fillEvent();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [post.id]);
     
     return (
         <div className="flex items-center justify-between bg-event-header p-1.5 [container-type:inline-size]">
