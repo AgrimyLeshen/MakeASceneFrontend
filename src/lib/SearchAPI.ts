@@ -6,15 +6,15 @@ import type {
   Tag,
   TagSearchResult,
 } from "@/lib/Search";
-import { getSubscriptions } from "@/lib/subscribed";
+import { getSubscriptions } from "@/lib/userData";
+import { apiJson, type ApiParams } from "@/lib/apiClient";
 import { fillEvents } from "./eventAPI";
 
 // ============================================================
 // 1. Configuration
 // ============================================================
 
-const API =
-  process.env.API_URL ?? "https://api.makeascene.social/v1";
+const API = process.env.API_URL ?? "https://api.makeascene.social/v1";
 
 const TZ = "Europe/Berlin";
 
@@ -75,10 +75,7 @@ const placeIds = (ids: string[]) =>
 // 3. API types
 // ============================================================
 
-type Params = Record<
-  string,
-  string | number | boolean | (string | number)[] | undefined
->;
+type Params = ApiParams;
 
 type ApiTag = {
   id: number;
@@ -90,6 +87,14 @@ type ApiTagResponse = {
   tags: ApiTag[];
 };
 
+
+export type ApiLocation = {
+  id: string;        // the place id the events search takes as `place-id`
+  name: string;
+  formatted: string;
+  lat: number;
+  lon: number;
+};
 
 // ============================================================
 // 4. HTTP utilities
@@ -141,6 +146,9 @@ async function get<T>(
   return response.json() as Promise<T>;
 }
 
+// ============================================================
+// 5. Event transformation: API event -> Post
+// ============================================================
 
 
 // Cache tag names to avoid repeated API requests.
@@ -165,6 +173,7 @@ async function getTagNames(ids: number[]) {
   return tagNameCache;
 }
 
+
 // Fetch event previews. Failures here should not break search results.
 async function getPreviews(
   params: Params,
@@ -185,10 +194,8 @@ export async function searchEvents(
   page?: number
 ): Promise<Event[]> {
   const locations = query.location
-    ? await get<{ id: string }[]>("/location", {
-        q: query.location,
-      }).catch(() => [])
-    : [];
+  ? await findLocations(query.location).catch(() => [])
+  : [];
 
   const events = await get<Event[]>("/event", {
     name: query.q || undefined,
@@ -240,6 +247,15 @@ export async function searchInitiatives(
   }));
 }
 
+// One normalizer and one backend query contract for both the tags page and filter dropdown.
+function tagSearchParams(text: string) {
+  const query = text.replace(/^#/, "").trim();
+  return {
+    query: query || undefined,
+    autocomplete: query ? false : undefined,
+  };
+}
+
 // ============================================================
 // 8. Tag search
 // ============================================================
@@ -247,26 +263,13 @@ export async function searchInitiatives(
 export async function searchTags(
   query: SearchQuery
 ): Promise<TagSearchResult> {
-  const searchQuery = query.q.replace(/^#/, "").trim();
+  const params = tagSearchParams(query.q);
+  const response = await get<ApiTagResponse>("/tags", params);
 
-
-  // Fetch tags from the backend.
-  const response = await get<ApiTagResponse>(
-    "/tags",
-    {
-      query: searchQuery || undefined,
-      autocomplete: searchQuery ? false : undefined,
-    }
-
-  );
 
   const tags = response.tags ?? [];
 
-  console.log("TAG SEARCH DEBUG:", {
-    searchQuery: searchQuery || "(all tag)",
-    returnedTags: tags.length,
-    tags,
-  });
+
 
   // Fetch event previews for each tag.
   const events = await Promise.all(
@@ -291,4 +294,21 @@ export async function searchTags(
     top: results.slice(0, 4),
     related: results.slice(4),
   };
+}
+
+/** Tags matching a text: the same request as the Tags search page (GET /tags). */
+export async function findTags(text: string): Promise<ApiTag[]> {
+  const params = tagSearchParams(text);
+  if (!params.query) return [];
+
+  const response = await get<ApiTagResponse>("/tags", params);
+  return response.tags ?? [];
+}
+
+
+/** Places matching a text (GET /location). */
+export async function findLocations(text: string): Promise<ApiLocation[]> {
+  const q = text.trim();
+  if (!q) return [];
+  return get<ApiLocation[]>("/location", { q, force_api: false });
 }

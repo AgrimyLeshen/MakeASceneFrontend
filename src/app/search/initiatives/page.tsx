@@ -1,3 +1,4 @@
+// Initiative search route: parsing and backend work live in SearchAPI.ts.
 import SearchControls from "@/components/search/SearchControls";
 import { HeaderConfigPublisher } from "@/components/header/HeaderContext";
 import { DEFAULT_HEADER_CONFIG } from "@/components/header/header-config-data";

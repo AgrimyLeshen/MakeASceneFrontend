@@ -1,3 +1,4 @@
+// Local session refresh/logout route: exchanges cookies, redirects and renews the session.
 import { NextResponse, type NextRequest } from "next/server";
 import {
   ACCESS_COOKIE,

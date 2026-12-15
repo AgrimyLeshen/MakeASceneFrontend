@@ -19,10 +19,6 @@ export type HeaderConfig = {
 
 export const DEFAULT_HEADER_CONFIG: HeaderConfig = {
   filterContent: {
-    subscribedTags: [],
-    locations: [],
-    whatTags: [],
-    blockedTags: [],
     sections: ["subscribed", "where", "when", "what", "blocked"],
   },
   hamburgerContent: {

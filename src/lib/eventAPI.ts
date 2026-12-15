@@ -1,5 +1,5 @@
 import type { Event } from "./events";
-import { getSubscriptions } from "./subscribed";
+import { getSubscriptions } from "./userData";
 
 export async function fillEvents(
     events: Event[]

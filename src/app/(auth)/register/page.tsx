@@ -1,5 +1,7 @@
 // src/app/(auth)/register/page.tsx
+// Registration server action sends backend requests through the shared apiClient.
 import { redirect } from "next/navigation";
+import { apiFetch } from "@/lib/apiClient";
 
 export const metadata = { title: "Registrieren" };
 
@@ -17,9 +19,8 @@ export default async function RegisterPage({
     const password = String(formData.get("password"));
 
     let res: Response;
-    try{
-      console.log("i fire")
-      res = await fetch(`https://api.makeascene.social/v1/users`, {
+    try {
+      res = await apiFetch("/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
