@@ -87,26 +87,6 @@ type ApiTagResponse = {
   tags: ApiTag[];
 };
 
-type ApiEvent = {
-  id: number;
-  name: string;
-  description: string;
-  from: string;
-  till: string;
-  tags: number[];
-  "place-data": unknown;
-  layout: number;
-  data: unknown[];
-  "owner-id": number;
-  "owner-name": string;
-  repeating: string;
-  access: string[];
-  "owner-picture": string;
-  "detail-data": unknown[];
-  collaborators: unknown[];
-  visible: boolean;
-  colors: string[];
-};
 
 export type ApiLocation = {
   id: string;        // the place id the events search takes as `place-id`
