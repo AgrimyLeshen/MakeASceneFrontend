@@ -1,5 +1,5 @@
 "use client";
-import { testPosts } from "@/testdata/EventPostData";
+import { testEvents } from "@/testdata/EventPostData";
 import EventList from "@/components/events/EventList";
 import PageContent from '@/components/shared/PageContent';
 import { ALL_SECTIONS } from '@/components/forms/FilterContent';
@@ -22,7 +22,7 @@ const headerConfig = {
 
 
 export default function MyScenePage() {
-  const events = testPosts;
+  const events = testEvents;
 
     return(
         <>

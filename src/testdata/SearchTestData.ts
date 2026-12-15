@@ -1,9 +1,9 @@
-import { testPosts, type Post } from "@/testdata/EventPostData";
+import { testEvents, type Post } from "@/testdata/EventPostData";
 import type { Initiative, Tag, TagSearchResult } from "@/lib/Search";
 
-/** n events starting at `start`, cycling through testPosts (so every layout shows up) */
+/** n events starting at `start`, cycling through testEvents (so every layout shows up) */
 const pick = (start: number, n: number): Post[] =>
-  Array.from({ length: n }, (_, i) => testPosts[(start + i) % testPosts.length]);
+  Array.from({ length: n }, (_, i) => testEvents[(start + i) % testEvents.length]);
 
 /* ---------------- initiatives ---------------- */
 
@@ -27,7 +27,7 @@ export const testInitiatives: Initiative[] = initiativeNames.map(([name, descrip
   name,
   layout: [],
   picture: "/images/image.png",
-  banner: "/images/PostBG.jpg",
+  banner: "/images/postbg.jpg",
   colors,
   contact: [{ type: "website", adress: `https://example.com/${i + 1}` }],
   description,

@@ -1,6 +1,5 @@
 
-// Server-side search domain: parsing, backend queries and API-to-UI transformations.
-import type { Post } from "@/testdata/EventPostData";
+import type { Event } from "@/lib/events"; 
 import type {
   Initiative,
   SiteAccount,
@@ -120,8 +119,50 @@ export type ApiLocation = {
 // 4. HTTP utilities
 // ============================================================
 
-async function get<T>(path: string, params: Params = {}): Promise<T> {
-  return apiJson<T>(path, params, { next: { revalidate: 30 } });
+async function get<T>(
+  path: string,
+  params: Params = {}
+): Promise<T> {
+  const searchParams = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined) continue;
+
+    if (Array.isArray(value)) {
+      value.forEach((item) =>
+        searchParams.append(key, String(item))
+      );
+    } else {
+      searchParams.set(key, String(value));
+    }
+  }
+
+  const queryString = searchParams.toString();
+  const url = `${API}${path}${queryString ? `?${queryString}` : ""}`;
+
+  console.log("[API] →", url);
+
+  const response = await fetch(url, {
+    next: { revalidate: 30 },
+  });
+
+  console.log("[API] ←", response.status, url);
+
+  if (!response.ok) {
+    const body = await response.text();
+
+    console.error("API request failed:", {
+      url,
+      status: response.status,
+      body,
+    });
+
+    throw new Error(
+      `GET ${path} failed: ${response.status}`
+    );
+  }
+
+  return response.json() as Promise<T>;
 }
 
 // ============================================================
@@ -250,10 +291,9 @@ async function toPosts(events: ApiEvent[]): Promise<Post[]> {
 // Fetch event previews. Failures here should not break search results.
 async function getPreviews(
   params: Params,
-): Promise<Post[]> {
+): Promise<Event[]> {
   try {
-    const events = await get<ApiEvent[]>("/event", params);
-    return await toPosts(events);
+    return await get<Event[]>("/event", params);
   } catch {
     return [];
   }
@@ -266,12 +306,12 @@ async function getPreviews(
 export async function searchEvents(
   query: SearchQuery,
   page?: number
-): Promise<Post[]> {
+): Promise<Event[]> {
   const locations = query.location
   ? await findLocations(query.location).catch(() => [])
   : [];
 
-  const events = await get<ApiEvent[]>("/event", {
+  const events = await get<Event[]>("/event", {
     name: query.q || undefined,
     included_tags: tagIds(query.include),
     excluded_tags: tagIds(query.exclude),
@@ -286,7 +326,7 @@ export async function searchEvents(
   });
 
 
-  return toPosts(events);
+  return events;
 }
 
 // ============================================================
