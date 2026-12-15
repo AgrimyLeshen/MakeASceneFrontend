@@ -8,6 +8,7 @@ import type {
 } from "@/lib/Search";
 import { getSubscriptions } from "@/lib/userData";
 import { apiJson, type ApiParams } from "@/lib/apiClient";
+import { fillEvents } from "./eventAPI";
 
 // ============================================================
 // 1. Configuration
@@ -231,7 +232,7 @@ export async function searchEvents(
   });
 
 
-  return events;
+  return fillEvents(events);
 }
 
 // ============================================================
