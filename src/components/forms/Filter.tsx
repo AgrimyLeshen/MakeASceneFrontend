@@ -3,6 +3,8 @@
 import { filterStateFromProps } from "./filterState";
 import type { FilterState, Mark, Selection } from "./filterState";
 export type { FilterState, Mark, Selection } from "./filterState";
+import { useState, useRef } from "react";
+import { createPortal } from "react-dom";
 
 export type FilterData = {
   id: string;
@@ -63,10 +65,9 @@ const focusRing =
  
 // subscribe / block button
 const sideButton =
-  `relative z-10 flex h-full w-8 shrink-0 cursor-pointer items-center justify-center bg-header ${focusRing}`;
+  `relative z-0 -ml-4 flex h-full w-12 shrink-0 cursor-pointer items-center justify-center rounded-r-xl pl-3 transition-colors duration-200 ${focusRing}`;
  
 // icon colors for the subscribe / block buttons
-const sideIconIdle = "text-sidebar hover:text-icons-light";
 const subscribedIcon = "text-icons-dark";
 const blockedIcon = "text-filter-exclude-x-bg";
  
@@ -108,25 +109,15 @@ export function Filter({ id, name, selection, mark, onChange }: FilterProps) {
       update({ mark: target, selection });
     }
   };
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
+  const moreOptionsRef = useRef<HTMLButtonElement | null>(null);
 
 
   return (
     <div
-      className={`isolate flex h-[38px] w-full min-w-0 items-center overflow-hidden `}
+      className={`relative flex h-[38px] w-full min-w-0 items-center`}
     >
-      <div className={`w-7/8 isolate flex h-full items-center overflow-hidden rounded-xl border-2 transition-colors duration-200 hover:brightness-[1.08] ${containerBg[state.selection]} ${containerBorder[state.mark]}`}>
-        {/*<button
-          type="button"
-          aria-label={`Subscribe to ${name}`}
-          aria-pressed={isSubscribed}
-          onClick={() => toggleMark("subscribed")}
-          className={`${sideButton} rounded-r-xl ${isSubscribed ? "text-[#a9c1b4]" : "text-[#0b2a3d] hover:text-[#5f8396]"}`}
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill={isSubscribed ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round">
-            <path d="M6 3h12v18l-6-4.5L6 21z" />
-          </svg>
-        </button>*/}
-
+      <div className={`w-9/10 relative z-10 flex h-full items-center overflow-hidden rounded-xl border-2 transition-colors duration-200 hover:brightness-[1.08] ${containerBg[state.selection]} ${containerBorder[state.mark]}`}>
         <button
           type="button"
           aria-label={`Include ${name}`}
@@ -142,7 +133,10 @@ export function Filter({ id, name, selection, mark, onChange }: FilterProps) {
 
 
         <div className="flex h-full min-w-0 flex-1 items-center justify-center px-1">
-          <span className="truncate text-[12px] tracking-[0.2px] text-text" title={name}>
+          <span
+            className="line-clamp-2 text-center text-[11px] leading-tight tracking-[0.2px] text-text"
+            title={name}
+          >
             {name}
           </span>
         </div>
@@ -160,31 +154,95 @@ export function Filter({ id, name, selection, mark, onChange }: FilterProps) {
             <path d="M4 4l8 8M12 4l-8 8" />
           </svg>
         </button>
-
-        {/*<button
-          type="button"
-          aria-label={`Block ${name}`}
-          aria-pressed={isBlocked}
-          onClick={() => toggleMark("blocked")}
-          className={`${sideButton} rounded-l-xl ${isBlocked ? "text-[#d6254f]" : "text-[#0b2a3d] hover:text-[#5f8396]"}`}
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M5.6 5.6l12.8 12.8" />
-          </svg>
-        </button>*/}
       </div>
-      <button
-        type="button"
-        aria-label="More options"
-        className="bg-transparent border-none p-2 text-text"
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" >
-          <circle cx="12" cy="5" r="1.8" />
-          <circle cx="12" cy="12" r="1.8" />
-          <circle cx="12" cy="19" r="1.8" />
-        </svg>
-      </button>
+      
+      {isBlocked || isSubscribed ? (
+        <button
+          type="button"
+          aria-label={isBlocked ? `Unblock ${name}` : `Unsubscribe from ${name}`}
+          aria-pressed={true}
+          onClick={() => toggleMark(state.mark as "blocked" | "subscribed")}
+          className={`${sideButton} ${
+            isBlocked
+              ? "bg-filter-exclude-x-border"
+              : "bg-icons-light"
+          }`}
+        >
+          {isBlocked ? (
+            <svg
+              viewBox="0 0 24 24"
+              className={`h-5 w-5 ${blockedIcon}`}
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.5"
+              strokeLinecap="round"
+            >
+              <circle cx="12" cy="12" r="9" />
+              <path d="M5.6 5.6l12.8 12.8" />
+            </svg>
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              className={`h-5 w-5 ${subscribedIcon}`}
+              fill="currentColor"
+            >
+              <path d="M6 3h12v18l-6-4.5L6 21z" />
+            </svg>
+          )}
+        </button>
+      ) : (
+        <div className="relative inline-block">
+          <button
+            ref={moreOptionsRef}
+            type="button"
+            aria-label="More options"
+            aria-expanded={showMoreOptions}
+            onClick={() => setShowMoreOptions(prev => !prev)}
+            className="bg-transparent border-none p-2 text-text"
+          >
+            <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor">
+              <circle cx="12" cy="5" r="1.8" />
+              <circle cx="12" cy="12" r="1.8" />
+              <circle cx="12" cy="19" r="1.8" />
+            </svg>
+          </button>
+
+          {showMoreOptions && moreOptionsRef.current && createPortal(
+            <div
+              className="fixed w-44 bg-filter-button-bg rounded-xl py-2"
+              style={{
+                top: moreOptionsRef.current.getBoundingClientRect().bottom + 8,
+                left: moreOptionsRef.current.getBoundingClientRect().right - 176,
+                zIndex: 999999
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  toggleMark("subscribed");
+                  setShowMoreOptions(false);
+                }}
+                className="w-full text-left px-4 py-2.5 text-sm text-text hover:bg-filter-default-bg"
+              >
+                Subscribe
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  toggleMark("blocked");
+                  setShowMoreOptions(false);
+                }}
+                className="w-full text-left px-4 py-2.5 text-sm text-text hover:bg-filter-default-bg"
+              >
+                Block
+              </button>
+            </div>,
+            document.body
+          )}
+        </div>
+      )}
+
     </div>
   );
 }
