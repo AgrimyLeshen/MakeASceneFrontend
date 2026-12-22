@@ -73,7 +73,7 @@ const blockedIcon = "text-filter-exclude-x-bg";
  
 // include / exclude button
 const mainButton =
-  `flex h-[115%] w-9 shrink-0 cursor-pointer items-center justify-center transition-[background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed ${focusRing}`;
+  `flex h-[115%] w-12 shrink-0 cursor-pointer items-center justify-center transition-[background-color,color,box-shadow] duration-200 disabled:cursor-not-allowed ${focusRing}`;
  
 /* ------------------------------------------------------------------ */
 
@@ -112,64 +112,77 @@ export function Filter({ id, name, selection, mark, onChange }: FilterProps) {
 
   return (
     <div
-      className={`isolate flex h-[38px] w-full min-w-0 items-center overflow-hidden rounded-xl border-2 transition-colors duration-200 hover:brightness-[1.08] ${containerBg[state.selection]} ${containerBorder[state.mark]}`}
+      className={`isolate flex h-[38px] w-full min-w-0 items-center overflow-hidden `}
     >
-      <button
-        type="button"
-        aria-label={`Subscribe to ${name}`}
-        aria-pressed={isSubscribed}
-        onClick={() => toggleMark("subscribed")}
-        className={`${sideButton} rounded-r-xl ${isSubscribed ? "text-[#a9c1b4]" : "text-[#0b2a3d] hover:text-[#5f8396]"}`}
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill={isSubscribed ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round">
-          <path d="M6 3h12v18l-6-4.5L6 21z" />
-        </svg>
-      </button>
+      <div className={`w-7/8 isolate flex h-full items-center overflow-hidden rounded-xl border-2 transition-colors duration-200 hover:brightness-[1.08] ${containerBg[state.selection]} ${containerBorder[state.mark]}`}>
+        {/*<button
+          type="button"
+          aria-label={`Subscribe to ${name}`}
+          aria-pressed={isSubscribed}
+          onClick={() => toggleMark("subscribed")}
+          className={`${sideButton} rounded-r-xl ${isSubscribed ? "text-[#a9c1b4]" : "text-[#0b2a3d] hover:text-[#5f8396]"}`}
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill={isSubscribed ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round">
+            <path d="M6 3h12v18l-6-4.5L6 21z" />
+          </svg>
+        </button>*/}
 
-      <button
-        type="button"
-        aria-label={`Include ${name}`}
-        aria-pressed={state.selection === "include"}
-        disabled={isBlocked}
-        onClick={() => toggleSelection("include")}
-        className={`${mainButton} -ml-3 rounded-r-[25px] pl-3 ${includeBtn[state.selection]}`}
-      >
-        <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M3 8.5l3.5 3.5L13 4.5" />
-        </svg>
-      </button>
+        <button
+          type="button"
+          aria-label={`Include ${name}`}
+          aria-pressed={state.selection === "include"}
+          disabled={isBlocked}
+          onClick={() => toggleSelection("include")}
+          className={`${mainButton} -ml-3 rounded-r-[18px] pl-3 ${includeBtn[state.selection]}`}
+        >
+          <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M3 8.5l3.5 3.5L13 4.5" />
+          </svg>
+        </button>
 
 
-      <div className="flex h-full min-w-0 flex-1 items-center justify-center px-1">
-        <span className="truncate text-[12px] tracking-[0.2px] text-text" title={name}>
-          {name}
-        </span>
+        <div className="flex h-full min-w-0 flex-1 items-center justify-center px-1">
+          <span className="truncate text-[12px] tracking-[0.2px] text-text" title={name}>
+            {name}
+          </span>
+        </div>
+
+
+        <button
+          type="button"
+          aria-label={`Exclude ${name}`}
+          aria-pressed={state.selection === "exclude"}
+          disabled={isBlocked}
+          onClick={() => toggleSelection("exclude")}
+          className={`${mainButton} -mr-3 rounded-l-[18px] pr-3 ${excludeBtn[state.selection]}`}
+        >
+          <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 4l8 8M12 4l-8 8" />
+          </svg>
+        </button>
+
+        {/*<button
+          type="button"
+          aria-label={`Block ${name}`}
+          aria-pressed={isBlocked}
+          onClick={() => toggleMark("blocked")}
+          className={`${sideButton} rounded-l-xl ${isBlocked ? "text-[#d6254f]" : "text-[#0b2a3d] hover:text-[#5f8396]"}`}
+        >
+          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M5.6 5.6l12.8 12.8" />
+          </svg>
+        </button>*/}
       </div>
-
-
       <button
         type="button"
-        aria-label={`Exclude ${name}`}
-        aria-pressed={state.selection === "exclude"}
-        disabled={isBlocked}
-        onClick={() => toggleSelection("exclude")}
-        className={`${mainButton} -mr-3 rounded-l-[25px] pr-3 ${excludeBtn[state.selection]}`}
+        aria-label="More options"
+        className="bg-transparent border-none p-2 text-text"
       >
-        <svg viewBox="0 0 16 16" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M4 4l8 8M12 4l-8 8" />
-        </svg>
-      </button>
-
-      <button
-        type="button"
-        aria-label={`Block ${name}`}
-        aria-pressed={isBlocked}
-        onClick={() => toggleMark("blocked")}
-        className={`${sideButton} rounded-l-xl ${isBlocked ? "text-[#d6254f]" : "text-[#0b2a3d] hover:text-[#5f8396]"}`}
-      >
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-          <circle cx="12" cy="12" r="9" />
-          <path d="M5.6 5.6l12.8 12.8" />
+        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" >
+          <circle cx="12" cy="5" r="1.8" />
+          <circle cx="12" cy="12" r="1.8" />
+          <circle cx="12" cy="19" r="1.8" />
         </svg>
       </button>
     </div>
